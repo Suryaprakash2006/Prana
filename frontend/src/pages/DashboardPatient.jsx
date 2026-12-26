@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Phone, MapPin } from 'lucide-react';
+import { Stethoscope, Mail, Phone, MapPin, Calendar, FileText, Shield } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function DashboardPatient() {
@@ -56,13 +56,51 @@ export default function DashboardPatient() {
         </div>
       </div>
 
-      <div className="card">
-        <h3 className="font-bold text-slate-900 mb-3">Next steps</h3>
-        <ul className="list-disc list-inside text-sm text-slate-600 space-y-2">
-          <li>Use your patient ID or Aadhaar to log in.</li>
-          <li>Your Aadhaar is never returned in responses (prototype security rule).</li>
-          <li>Sign out from the top navigation when done.</li>
-        </ul>
+      <div className="grid md:grid-cols-3 gap-4">
+        <div className="card">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+              <Calendar className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900">Appointments</h3>
+          </div>
+          <p className="text-sm text-slate-600 mb-3">
+            Book and track appointments with verified doctors.
+          </p>
+          <Link to="/dashboard/patient/appointments" className="btn-primary w-full py-2.5 text-center">
+            View Appointments
+          </Link>
+        </div>
+
+        <div className="card">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+              <FileText className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900">Medical Records</h3>
+          </div>
+          <p className="text-sm text-slate-600 mb-3">
+            Read-only timeline of clinical records & prescriptions.
+          </p>
+          <Link to="/dashboard/patient/records" className="btn-primary w-full py-2.5 text-center">
+            View Records
+          </Link>
+        </div>
+
+        <div className="card">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+              <Shield className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900">Consent & Access</h3>
+          </div>
+          <p className="text-sm text-slate-600 mb-3">
+            Grant or revoke doctor/hospital access to your records.
+          </p>
+          <Link to="/dashboard/patient/consents" className="btn-primary w-full py-2.5 text-center">
+            Manage Consent
+          </Link>
+        </div>
       </div>
 
       <div className="card">

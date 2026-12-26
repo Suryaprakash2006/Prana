@@ -270,7 +270,7 @@ Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 - **No forgot-password** (out of scope).
 - Generated IDs (patientId/docId/hospitalId) displayed prominently on dashboards; logout in top nav.
 
-## Assumptions (for Stage 3)
+## Assumptions (for Stage 4)
 1. No local MongoDB was available, so backend tests cover pure logic; integration tests against a live DB can be added later.
 2. Prototype stores `aadhaar` as plaintext with explicit TODOs (hash/encrypt, never log, never return).
 3. Admin is session-based via `PRANA_ADMIN_CODE`; no admin model yet.
@@ -278,10 +278,85 @@ Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 5. Doctor `hospitalId` is a plain string reference to `Hospital.hospitalId` (single-hospital membership).
 6. Hospital verification requests are tracked via Doctor's `hospitalId` + `verificationStatus` fields (no separate request collection in prototype).
 
-## Seeded credentials (all passwords `password@123`)
-Run `npm run seed` (requires MongoDB). Seeds 3 patients, 5 doctors (mixed verification statuses), 4 hospitals (2 verified, 2 pending). Generated IDs are printed by the seeder. Any seeded account can log in with `password@123`.
+## Stage 3: Core Clinical Records, Appointments & Consent
 
-## Verification summary (Stage 2)
-- `npm test` (backend): **19 passing, 0 failing**
+### New Data Models
+
+| Model | Key Fields | Notes |
+|-------|-----------|-------|
+| **MedicalRecord** | patientId, docId, hospitalId, diagnosis, notes, vitals, prescriptions, attachments, tags | EHR entries created by verified doctors |
+| **Appointment** | patientId, docId, hospitalId, scheduledSlot, status (`requested\|confirmed\|completed\|cancelled`) | Booking lifecycle managed by patient/doctor/hospital |
+| **AccessConsent** | patientId, granteeType (`doctor\|hospital`), granteeId, scope, expiresAt, revokedAt | Patient grants/revokes record access |
+| **AuditLog** | action, actorId, actorRole, targetType, targetId, details | Immutable-style append-only trail (no updates/deletes) |
+
+### Stage 3: Medical Records API (`/api/records`)
+
+All endpoints require `roleGuard`.
+
+| Route | Method | Allowed Roles | Body | Notes |
+|-------|--------|---------------|------|-------|
+| `/api/records` | GET | patient, doctor, hospital | — | Patient reads own records; doctor/hospital reads records with active consent |
+| `/api/records` | POST | doctor | `{ patientId, diagnosis, notes, vitals, prescriptions, attachments?, tags? }` | Verified doctor affiliated with a hospital creates a record |
+
+### Stage 3: Appointments API (`/api/appointments`)
+
+All endpoints require `roleGuard`.
+
+| Route | Method | Allowed Roles | Body | Notes |
+|-------|--------|---------------|------|-------|
+| `/api/appointments` | GET | patient, doctor, hospital | — | Each role sees their own appointments |
+| `/api/appointments` | POST | patient | `{ docId, hospitalId, scheduledSlot }` | Patient books with verified doctor at verified hospital |
+| `/api/appointments/:id/status` | PATCH | doctor, hospital | `{ status: 'confirmed\|completed\|cancelled' }` | Doctor/hospital updates appointment status |
+
+### Stage 3: Consents API (`/api/consents`)
+
+All endpoints require `roleGuard`.
+
+| Route | Method | Allowed Roles | Body | Notes |
+|-------|--------|---------------|------|-------|
+| `/api/consents` | GET | patient | — | Patient lists their consents |
+| `/api/consents` | POST | patient | `{ granteeType, granteeId, scope?, expiresAt? }` | Patient grants record access |
+| `/api/consents/:id/revoke` | PATCH | patient | — | Patient revokes a consent |
+
+### Stage 3: UI Routes
+
+| Route | Access | Description |
+|-------|--------|-------------|
+| `/dashboard/patient/appointments` | patient | Book and track appointments |
+| `/dashboard/patient/records` | patient | Read-only medical records & prescriptions timeline |
+| `/dashboard/patient/consents` | patient | Grant/revoke doctor/hospital record access |
+| `/dashboard/doctor/appointments` | doctor | Queue for today's/upcoming appointments; confirm/complete/cancel |
+| `/dashboard/doctor/records` | doctor | Create/view clinical records & prescriptions for consented patients |
+| `/dashboard/hospital/appointments` | hospital | Appointment oversight across all doctors at the hospital |
+| `/dashboard/hospital/consents` | hospital | Patient consents scoped to this hospital's `hospitalId` |
+
+### Stage 3 Behaviors
+
+**Patient Portal:**
+- Book appointments with verified doctors at verified hospitals
+- View medical records & prescriptions (read-only, only from consenting doctors)
+- Grant/revoke record access to doctors and hospitals via Consent & Access Log
+
+**Doctor Portal:**
+- View appointment queue (today's/upcoming); confirm/complete/cancel appointments
+- Create clinical records & prescriptions only for patients who have granted consent
+- Must be verified + affiliated with a hospital to create records
+
+**Hospital Portal:**
+- View all appointments at the hospital (oversight across all doctors)
+- View patient consents scoped to this hospital's `hospitalId`
+
+### Known Issue (Session / Profile Hydration)
+`GET /api/auth/me` now re-fetches the latest `Patient`, `Doctor`, or `Hospital` record from MongoDB on every call so `verificationStatus`, `hospitalId`, and role-specific IDs are always current (not a frozen session snapshot). The frontend `AuthContext` normalizes the user on mount via `normalizeUser(role, user)` and uses functional state updates in `refreshUser()` to avoid stale closures. On mount and window `focus`, dashboards re-fetch `authAPI.me()` so approvals/rejections made elsewhere reflect immediately without re-login. If the DB is unavailable, `/api/auth/me` falls back to the session user.
+
+### Seed Data
+- 3 patients, 5 doctors (mixed verification statuses), 5 hospitals (3 verified including Apollo Hyderabad near `[78.4867, 17.3850]`, 2 pending)
+- Sample Stage 3 data: Dr. Anita Rao affiliated with City General Hospital; a medical record, consent, and appointment for patient Ramesh Sharma
+- All seeded accounts use password `password@123`
+
+## Tests
+46 unit tests (ID generation, password hashing, Zod schemas, roleGuard middleware, sessionUser normalization, /api/auth/me behavior, hospital route RBAC, Stage 3 route RBAC for records/appointments/consents). They exercise pure logic only — no live MongoDB is required. `npm test` → **46 pass, 0 fail**.
+
+## Verification summary (Stage 3)
+- `npm test` (backend): **46 passing, 0 failing**
 - `npm run build` (frontend): **zero errors**
-- Next step: Stage 3 (patient-facing features, appointment booking, etc.)
