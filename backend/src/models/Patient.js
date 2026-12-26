@@ -32,7 +32,7 @@ const patientSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-patientSchema.pre('save', async function (next) {
+patientSchema.pre('validate', async function (next) {
   if (this.isNew && !this.patientId) {
     let attempts = 0;
     while (attempts < 10) {

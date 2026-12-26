@@ -107,7 +107,7 @@ async function run() {
   console.log(`Seed password (ALL accounts): ${SEED_PASSWORD}`);
   console.log('\nPatients:');
   createdPatients.forEach((p) =>
-    console.log(`  ${p.patientId} | ${p.name} | ${p.email} | aadhaar=${p.aadhaar}`)
+    console.log(`  ${p.patientId} | ${p.name} | ${p.email}`)
   );
   console.log('\nDoctors:');
   createdDoctors.forEach((d) =>

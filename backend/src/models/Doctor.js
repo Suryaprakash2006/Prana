@@ -47,7 +47,7 @@ const doctorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-doctorSchema.pre('save', async function (next) {
+doctorSchema.pre('validate', async function (next) {
   if (this.isNew && !this.docId) {
     let attempts = 0;
     while (attempts < 10) {

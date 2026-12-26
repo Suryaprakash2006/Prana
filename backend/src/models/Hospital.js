@@ -42,7 +42,7 @@ const hospitalSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-hospitalSchema.pre('save', async function (next) {
+hospitalSchema.pre('validate', async function (next) {
   if (this.isNew && !this.hospitalId) {
     let attempts = 0;
     while (attempts < 10) {
