@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, User, Shield, Building2, Stethoscope } from 'lucide-react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, displayNameForUser } from '../context/AuthContext.jsx';
 
 const roleMeta = {
   patient: { label: 'Patient Portal', icon: Stethoscope, to: '/dashboard/patient' },
@@ -70,7 +70,7 @@ export default function Layout({ children }) {
                 </button>
               </div>
               <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 capitalize">
-                <User className="w-3.5 h-3.5 mr-1" /> {user.name} ({user.role})
+                <User className="w-3.5 h-3.5 mr-1" /> {displayNameForUser(user)} ({user.role})
               </div>
             </div>
           </div>

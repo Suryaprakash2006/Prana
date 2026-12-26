@@ -29,6 +29,17 @@ export function routeForRole(role) {
   return `/dashboard/${role}`;
 }
 
+/**
+ * Derive a display name from a user object, handling role-specific field names:
+ * - patient/doctor: `name`
+ * - hospital: `hospitalName` (backend omits top-level `name`)
+ * - admin: `name`
+ */
+export function displayNameForUser(user) {
+  if (!user) return 'User';
+  return user.name || user.hospitalName || 'User';
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);

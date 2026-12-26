@@ -62,11 +62,19 @@ Sessions use `express-session` (httpOnly `connect.sid` cookie). Frontend sends `
 - Unique Aadhaar is enforced **separately** for Patient and Doctor (one Aadhaar → one patient; one Aadhaar → one doctor; no cross-check between them).
 
 ### Auth payloads
-Login/register success returns:
-```js
-{ message: "...", user: { role, id, name, email, ... } }  // no passwordHash, no aadhaar
-```
-`GET /api/auth/me` returns `{ user: { ... } }` or `401 Not authenticated`.
+
+`POST /api/auth/register/*` and `POST /api/auth/login/*` return `{ message, user }` (never `passwordHash`, never `aadhaar`). `GET /api/auth/me` returns `{ user }` or `401 Not authenticated`.
+
+The `user` object shape differs by role (backend `toPublicJSON()` omits `role` and `id` for patient/doctor/hospital; the frontend re-derives `role` from the login endpoint):
+
+| Role | Key fields in `user` | ID field used by frontend |
+|------|---------------------|---------------------------|
+| **patient** | `name`, `email`, `phone`, `patientId` | `user.patientId` (10-digit) |
+| **doctor** | `name`, `phone`, `email`, `docId`, `hospitalId`, `verificationStatus` | `user.docId` (8-digit) |
+| **hospital** | `hospitalName`, `contact.email`, `hospitalId`, `verificationStatus` | `user.hospitalId` (6-digit) |
+| **admin** | `role: 'admin'`, `id: 'admin'`, `name`, `email` | `user.id` |
+
+Frontend normalization helpers (`AuthContext.jsx`): `normalizeUser(role, user)`, `routeForRole(role)`, `displayNameForUser(user)`. On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
 
 ### Tests
 19 unit tests (ID generation, password hashing, Zod schemas). They exercise pure logic only — no live MongoDB is required — because no MongoDB server was available in this environment at build-verification time. `npm test` → **19 pass, 0 fail**.
