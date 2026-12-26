@@ -58,8 +58,10 @@ router.patch('/:docId/verify', roleGuard('hospital'), async (req, res) => {
     }
 
     doctor.verificationStatus = verificationStatus;
-    if (verificationStatus === 'rejected') {
-      doctor.hospitalId = null;
+    if (verificationStatus === 'verified') {
+      doctor.hospitalId = hospitalId; // Link doctor to this hospital
+    } else if (verificationStatus === 'rejected') {
+      doctor.hospitalId = null; // Clear membership so doctor can reapply
     }
     await doctor.save();
 

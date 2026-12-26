@@ -18,7 +18,18 @@ const hospitalSchema = new mongoose.Schema(
       pincode: { type: String, trim: true },
       geo: {
         type: { type: String, enum: ['Point'], default: 'Point' },
-        coordinates: { type: [Number], default: [0, 0] } // [longitude, latitude]
+        coordinates: {
+          type: [Number],
+          // Stored as Double (BSON default for [Number]). No [0,0] default:
+          // coordinates must be explicitly provided as finite [longitude, latitude].
+          validate: {
+            validator: function (v) {
+              if (!v || v.length !== 2) return false;
+              return v.every((c) => typeof c === 'number' && isFinite(c));
+            },
+            message: 'Coordinates must be valid finite [longitude, latitude] numbers'
+          }
+        }
       }
     },
     contact: {

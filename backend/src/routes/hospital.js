@@ -88,9 +88,9 @@ router.patch('/:hospitalId/verify', roleGuard('admin'), async (req, res) => {
 
 /**
  * GET /api/hospitals/verified
- * Doctor: list PRANA-verified hospitals (for application).
+ * Doctor or Admin: list PRANA-verified hospitals (for application).
  */
-router.get('/verified', roleGuard('doctor'), async (req, res) => {
+router.get('/verified', roleGuard('doctor', 'admin'), async (req, res) => {
   try {
     const hospitals = await Hospital.find(
       { verificationStatus: 'verified' },

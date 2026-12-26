@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-import { Building2, UserPlus } from 'lucide-react';
+import { Building2, UserPlus, MapPin, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth, routeForRole } from '../context/AuthContext.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { authAPI } from '../api.js';
@@ -21,10 +21,52 @@ export default function RegisterHospital() {
     contactPhone: '',
     contactEmail: ''
   });
+  const [geo, setGeo] = useState({
+    lat: null,
+    lon: null,
+    loading: false,
+    permission: null // null = not asked, 'granted' | 'denied' | 'unsupported'
+  });
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
 
   const update = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+
+  useEffect(() => {
+    if (!('geolocation' in navigator)) {
+      setGeo((prev) => ({ ...prev, permission: 'unsupported' }));
+    }
+  }, []);
+
+  const handleCaptureLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setError('Geolocation is not supported by your browser.');
+      setGeo((prev) => ({ ...prev, permission: 'unsupported' }));
+      return;
+    }
+    setGeo((prev) => ({ ...prev, loading: true }));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeo({
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          loading: false,
+          permission: 'granted'
+        });
+      },
+      (err) => {
+        setGeo((prev) => ({ ...prev, loading: false, permission: 'denied' }));
+        setError('Location permission not given. You can still register without coordinates, but nearby hospital search will not include this hospital.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
+
+  const handleRetryLocation = () => {
+    setGeo({ lat: null, lon: null, loading: false, permission: null });
+    setError('');
+    handleCaptureLocation();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -36,16 +78,24 @@ export default function RegisterHospital() {
     setSending(true);
     try {
       clearUser();
+      const locationPayload = {
+        address: form.address,
+        city: form.city,
+        state: form.state,
+        pincode: form.pincode
+      };
+      // Only include geo coordinates when explicitly captured (never [0, 0])
+      if (geo.lat !== null && geo.lon !== null) {
+        locationPayload.geo = {
+          type: 'Point',
+          coordinates: [parseFloat(geo.lon), parseFloat(geo.lat)] // [longitude, latitude]
+        };
+      }
       const res = await authAPI.registerHospital({
         hospitalName: form.hospitalName,
         ceaRegistrationNumber: form.ceaRegistrationNumber,
         password: form.password,
-        location: {
-          address: form.address,
-          city: form.city,
-          state: form.state,
-          pincode: form.pincode
-        },
+        location: locationPayload,
         contact: {
           phone: form.contactPhone,
           email: form.contactEmail
@@ -170,6 +220,53 @@ export default function RegisterHospital() {
                 onChange={(e) => update('contactEmail', e.target.value)}
               />
             </div>
+          </div>
+
+          {/* Geolocation capture */}
+          <div className="card bg-slate-50 border border-slate-200 p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <MapPin className="w-5 h-5 text-prana-600" />
+              <h3 className="font-bold text-slate-900 text-sm">Hospital Location (optional)</h3>
+            </div>
+            <button
+              onClick={handleCaptureLocation}
+              disabled={sending || geo.loading}
+              className="w-full btn-outline py-2.5 text-sm"
+            >
+              {geo.loading ? 'Capturing location…' : (
+                <><MapPin className="w-3.5 h-3.5 mr-2" /> Use my current location</>
+              )}
+            </button>
+
+            {geo.permission === 'granted' && (
+              <div className="mt-2 p-2 rounded-lg bg-prana-50 border border-prana-100 text-sm text-slate-700">
+                <p className="font-medium mb-1">Location captured</p>
+                <p className="text-xs text-slate-600">
+                  Lat: {geo.lat.toFixed(4)}, Lon: {geo.lon.toFixed(4)}
+                  <span className="text-xs text-slate-400 ml-2">(stored as [longitude, latitude])</span>
+                </p>
+              </div>
+            )}
+
+            {geo.permission === 'denied' && (
+              <div className="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-100 text-sm text-amber-700">
+                <AlertCircle className="w-4 h-4 mr-2" />
+                Location permission not given. Hospital will be registered without coordinates.
+                <button
+                  onClick={handleRetryLocation}
+                  className="ml-3 text-xs text-amber-600 underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {geo.permission === 'unsupported' && (
+              <div className="mt-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-600">
+                <AlertCircle className="w-4 h-4 mr-2" />
+                Geolocation is not supported by your browser.
+              </div>
+            )}
           </div>
 
           <PasswordInput

@@ -87,31 +87,63 @@ All endpoints require `role: admin` via session middleware.
 | `/api/hospitals/:hospitalId` | GET | — | Hospital detail with doctor count |
 | `/api/hospitals/:hospitalId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject hospital |
 
+### Stage 2: Session payload (`GET /api/auth/me`)
+
+The session user object includes role-specific fields:
+
+| Role | Key fields in `user` | ID field used by frontend |
+|------|---------------------|---------------------------|
+| **patient** | `name`, `email`, `phone`, `patientId` | `user.patientId` (10-digit) |
+| **doctor** | `name`, `phone`, `email`, `docId`, `hospitalId`, `verificationStatus` | `user.docId` (8-digit) |
+| **hospital** | `hospitalName` (as `name`), `contact.email` (as `email`), `hospitalId`, `verificationStatus` | `user.hospitalId` (6-digit) |
+| **admin** | `role: 'admin'`, `id: 'admin'`, `name`, `email` | `user.id` |
+
+### Stage 2: Hospital verification (Admin only)
+
+All endpoints require `role: admin` via session middleware.
+
+| Route | Method | Body | Notes |
+|-------|--------|------|-------|
+| `/api/hospitals` | GET | — | List all hospitals |
+| `/api/hospitals/pending` | GET | — | List pending hospitals |
+| `/api/hospitals/:hospitalId` | GET | — | Hospital detail with doctor count |
+| `/api/hospitals/:hospitalId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject hospital |
+
 ### Stage 2: Doctor verification (Hospital only)
 
-All endpoints require `role: hospital` via session middleware. The hospital's own `hospitalId` is derived from the session.
+All endpoints require `role: hospital` via session middleware. The hospital's own `hospitalId` is derived from the session (populated at login via `sessionUser`).
 
 | Route | Method | Body | Notes |
 |-------|--------|------|-------|
 | `/api/doctors/requests` | GET | — | Pending doctor requests for this hospital |
-| `/api/doctors/:docId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject doctor |
+| `/api/doctors/:docId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject doctor. Approved → `doctor.hospitalId` set to this hospital; Rejected → `doctor.hospitalId` cleared to `null` |
 | `/api/doctors/list` | GET | — | Verified doctors at this hospital |
-| `/api/doctors/:docId/revoke` | DELETE | — | Revoke/remove doctor from hospital |
+| `/api/doctors/:docId/revoke` | DELETE | — | Revoke/remove doctor from hospital. Sets `doctor.hospitalId = null` and `verificationStatus = 'pending'` so doctor can reapply |
 
 ### Stage 2: Doctor hospital application (Doctor only)
 
-Requires `role: doctor` via session middleware.
+Requires `role: doctor` or `role: admin` via session middleware.
 
 | Route | Method | Body | Notes |
 |-------|--------|------|-------|
-| `/api/hospitals/verified` | GET | — | List PRANA-verified hospitals for application |
-| `/api/doctors/request-verification` | POST | `{ hospitalId }` | Submit verification request to a hospital |
+| `/api/hospitals/verified` | GET | — | List PRANA-verified hospitals for application (doctor + admin) |
+| `/api/doctors/request-verification` | POST | `{ hospitalId }` | Submit verification request to a hospital. Sets `doctor.hospitalId` and `verificationStatus = 'pending'` |
 
-### Stage 2: Nearby hospitals (GeoJSON 2dsphere)
+### Stage 2: Hospital coordinates (GeoJSON 2dsphere)
 
 | Route | Method | Query params | Notes |
 |-------|--------|--------------|-------|
 | `/api/hospitals/nearby` | GET | `lat`, `lon`, `radiusKm?` | Verified hospitals sorted by distance (meters via `$maxDistance`; default 50 km) |
+
+**Coordinate storage rules:**
+- Stored as GeoJSON `Point` with `[longitude, latitude]` ordering (lon first, lat second)
+- Coordinates are validated as finite JS numbers (BSON `Double`, never `int32`)
+- No silent `[0, 0]` default — coordinates must be explicitly provided via browser geolocation at registration
+- If geolocation permission is denied, the hospital is registered without coordinates (nearby search won't include it)
+
+### Seed data
+- 3 patients, 5 doctors (mixed verification statuses), 5 hospitals (3 verified including Apollo Hyderabad near `[78.4867, 17.3850]`, 2 pending)
+- All seeded accounts use password `password@123`
 
 ### Tests
 19 unit tests (ID generation, password hashing, Zod schemas). They exercise pure logic only — no live MongoDB is required — because no MongoDB server was available in this environment at build-verification time. `npm test` → **19 pass, 0 fail**.

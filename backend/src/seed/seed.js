@@ -126,6 +126,19 @@ const hospitals = [
     },
     contact: { phone: '01144445555', email: 'contact@fortiswellness.example' },
     verificationStatus: 'pending'
+  },
+  {
+    hospitalName: 'Apollo Hyderabad',
+    ceaRegistrationNumber: 'CEA-1005',
+    location: {
+      address: 'Road No 14, Banjara Hills',
+      city: 'Hyderabad',
+      state: 'Telangana',
+      pincode: '500034',
+      geo: { type: 'Point', coordinates: [78.4867, 17.3850] }
+    },
+    contact: { phone: '04055556666', email: 'info@apollohyderabad.example' },
+    verificationStatus: 'verified'
   }
 ];
 
