@@ -90,6 +90,17 @@ Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 | `/admin/login` | Admin login (10-digit code) |
 | `/dashboard/patient`, `/dashboard/doctor`, `/dashboard/hospital`, `/dashboard/admin` | Portals (protected, show generated IDs + logout) |
 
+### Route guards
+- Every dashboard route is guarded by `ProtectedRoute` with an `allowedRoles` list matching exactly one role:
+  - `/dashboard/patient` → `patient` only
+  - `/dashboard/doctor` → `doctor` only
+  - `/dashboard/hospital` → `hospital` only
+  - `/dashboard/admin` → `admin` only
+- A user who navigates to a dashboard not matching their role is redirected to their own dashboard (e.g., a doctor on `/dashboard/patient` goes to `/dashboard/doctor`).
+- Unauthenticated users are redirected to `/login`.
+- The top-bar portal label derives strictly from `user.role` (Doctor Portal / Hospital Portal / Patient Portal / Admin Portal); it never falls back to "Patient Portal" for non-patient sessions.
+- On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
+
 ### UI notes
 - Show/hide password toggle on **every** password and retype-password input.
 - Accessible controls: labels, `aria-invalid`, `aria-describedby`, `aria-label`/`aria-pressed` on toggle, focus outlines, keyboard-navigable.

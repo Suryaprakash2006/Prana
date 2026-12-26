@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { UserCircle, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+
 import PasswordInput from '../components/PasswordInput.jsx';
 import { authAPI } from '../api.js';
 
@@ -13,7 +14,7 @@ const modes = [
 
 export default function Login() {
   const navigate = useNavigate();
-  const { setCurrentUser } = useAuth();
+  const { setCurrentUser, clearUser } = useAuth();
   const [mode, setMode] = useState('patient');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -25,6 +26,8 @@ export default function Login() {
     setError('');
     setSending(true);
     try {
+      // Clear any previous role's state before establishing a new session.
+      clearUser();
       const body = { identifier, password };
       const res = mode === 'patient'
         ? await authAPI.loginPatient(body)

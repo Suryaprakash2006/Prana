@@ -18,7 +18,16 @@ export function AuthProvider({ children }) {
     return () => { mounted = false; };
   }, []);
 
+  /**
+   * Replace the current session user with a new one.
+   * Called after login/register — fully replaces any previous role's state.
+   */
   const setCurrentUser = (u) => setUser(u);
+
+  /**
+   * Clear the authenticated session (used on logout and before a new login).
+   */
+  const clearUser = () => setUser(null);
 
   const handleLogout = async () => {
     try {
@@ -26,11 +35,18 @@ export function AuthProvider({ children }) {
     } catch (_) {
       // ignore server errors; still clear local state
     }
-    setUser(null);
+    clearUser();
     navigate('/login', { replace: true });
   };
 
-  const value = { user, loading, setCurrentUser, logout: handleLogout, isAuthenticated: !!user };
+  const value = {
+    user,
+    loading,
+    setCurrentUser,
+    clearUser,
+    logout: handleLogout,
+    isAuthenticated: !!user,
+  };
 
   return (
     <AuthContext.Provider value={value}>

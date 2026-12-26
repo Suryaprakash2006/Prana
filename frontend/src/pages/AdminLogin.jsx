@@ -7,7 +7,7 @@ import { authAPI } from '../api.js';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
-  const { setCurrentUser } = useAuth();
+  const { setCurrentUser, clearUser } = useAuth();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -17,6 +17,7 @@ export default function AdminLogin() {
     setError('');
     setSending(true);
     try {
+      clearUser();
       const res = await authAPI.loginAdmin({ code });
       if (res.user) {
         setCurrentUser(res.user);

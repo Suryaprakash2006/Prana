@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { LogOut, User, Shield, Building2, Stethoscope } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -6,12 +6,40 @@ const roleMeta = {
   patient: { label: 'Patient Portal', icon: Stethoscope, to: '/dashboard/patient' },
   doctor: { label: 'Doctor Portal', icon: Stethoscope, to: '/dashboard/doctor' },
   hospital: { label: 'Hospital Portal', icon: Building2, to: '/dashboard/hospital' },
-  admin: { label: 'Admin Portal', icon: Shield, to: '/dashboard/admin' }
+  admin: { label: 'Admin Portal', icon: Shield, to: '/dashboard/admin' },
 };
+
+/**
+ * Derive the portal label strictly from the authenticated user's role.
+ * Never fall back to "Patient Portal" for doctor/hospital/admin sessions.
+ */
+export function portalLabelFor(role) {
+  const meta = roleMeta[role];
+  if (meta) return meta.label;
+  // Clear, role-specific fallbacks — never "Patient Portal"
+  switch (role) {
+    case 'doctor':
+      return 'Doctor Portal';
+    case 'hospital':
+      return 'Hospital Portal';
+    case 'admin':
+      return 'Admin Portal';
+    default:
+      return 'Portal';
+  }
+}
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
-  const meta = roleMeta[user.role] || roleMeta.patient;
+  const location = useLocation();
+
+  // Prefer the authenticated user's role; otherwise derive from the active route.
+  const role = user?.role;
+  const meta = roleMeta[role] || {
+    label: portalLabelFor(role),
+    icon: User,
+    to: role ? `/dashboard/${role}` : location.pathname,
+  };
 
   return (
     <div className="min-h-screen flex flex-col">

@@ -8,7 +8,7 @@ import { authAPI } from '../api.js';
 
 export default function RegisterHospital() {
   const navigate = useNavigate();
-  const { setCurrentUser } = useAuth();
+  const { setCurrentUser, clearUser } = useAuth();
   const [form, setForm] = useState({
     hospitalName: '',
     ceaRegistrationNumber: '',
@@ -35,6 +35,7 @@ export default function RegisterHospital() {
     }
     setSending(true);
     try {
+      clearUser();
       const res = await authAPI.registerHospital({
         hospitalName: form.hospitalName,
         ceaRegistrationNumber: form.ceaRegistrationNumber,

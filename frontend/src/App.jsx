@@ -29,19 +29,35 @@ export default function App() {
         <Route path="/hospital/login" element={<HospitalLogin />} />
         <Route path="/admin/login" element={<AdminLogin />} />
 
-        {/* Protected dashboards */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <Layout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/dashboard/patient" element={<DashboardPatient />} />
-          <Route path="/dashboard/doctor" element={<DashboardDoctor />} />
-          <Route path="/dashboard/hospital" element={<DashboardHospital />} />
-          <Route path="/dashboard/admin" element={<DashboardAdmin />} />
-        </Route>
+        {/* Protected dashboards — each guarded by the matching role only */}
+        <Route path="/dashboard/patient" element={
+          <ProtectedRoute allowedRoles={['patient']}>
+            <Layout>
+              <DashboardPatient />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/doctor" element={
+          <ProtectedRoute allowedRoles={['doctor']}>
+            <Layout>
+              <DashboardDoctor />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/hospital" element={
+          <ProtectedRoute allowedRoles={['hospital']}>
+            <Layout>
+              <DashboardHospital />
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/admin" element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <Layout>
+              <DashboardAdmin />
+            </Layout>
+          </ProtectedRoute>
+        } />
       </Routes>
     </AuthProvider>
   );

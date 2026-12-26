@@ -8,7 +8,7 @@ import { authAPI } from '../api.js';
 
 export default function HospitalLogin() {
   const navigate = useNavigate();
-  const { setCurrentUser } = useAuth();
+  const { setCurrentUser, clearUser } = useAuth();
   const [hospitalId, setHospitalId] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -19,6 +19,7 @@ export default function HospitalLogin() {
     setError('');
     setSending(true);
     try {
+      clearUser();
       const res = await authAPI.loginHospital({ hospitalId, password });
       if (res.user) {
         setCurrentUser(res.user);
