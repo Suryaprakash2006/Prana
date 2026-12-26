@@ -10,17 +10,27 @@ import {
 
 /** Build a safe session user object (never includes passwordHash or aadhaar). */
 function sessionUser(role, user) {
-  const base = { role, id: user.id || user._id.toString() };
+  const idField = { patient: 'patientId', doctor: 'docId', hospital: 'hospitalId', admin: 'id' }[role] || 'id';
+  const id = user[idField] || user.id || user._id.toString();
+
   if (role === 'hospital') {
     return {
-      ...base,
+      role,
+      id,
       name: user.hospitalName || user.name,
       email: user.contact?.email || user.email,
       hospitalId: user.hospitalId
     };
   }
-  return { ...base, name: user.name, email: user.email };
+  return {
+    role,
+    id,
+    name: user.name,
+    email: user.email
+  };
 }
+
+export { sessionUser };
 
 /** POST /api/auth/register/patient */
 export async function registerPatient(req, res) {

@@ -141,12 +141,65 @@ Requires `role: doctor` or `role: admin` via session middleware.
 - No silent `[0, 0]` default — coordinates must be explicitly provided via browser geolocation at registration
 - If geolocation permission is denied, the hospital is registered without coordinates (nearby search won't include it)
 
+**Coordinate storage rules:**
+- Stored as GeoJSON `Point` with `[longitude, latitude]` ordering (lon first, lat second)
+- Coordinates are validated as finite JS numbers (BSON `Double`, never `int32`)
+- No silent `[0, 0]` default — coordinates must be explicitly provided via browser geolocation at registration
+- If geolocation permission is denied, the hospital is registered without coordinates (nearby search won't include it)
+
+### Middleware & Auth Findings (Stage 2 audit)
+
+**Route mounting order** (`backend/src/server.js`):
+- `/api/auth` mounted first, then `/api/hospitals`, then `/api/doctors`
+- No shadowing: `/api/hospitals/verified` and `/api/hospitals/nearby` are sub-routes of `/api/hospitals` and do not conflict with `/api/auth` routes
+
+**Session middleware** (`express-session`):
+- Cookie name: `connect.sid` (httpOnly, `sameSite: 'lax'`, `secure: false` in dev)
+- Cookie path: `/` (default)
+- `saveUninitialized: false`, `resave: false`
+- Session user set on login/register via `sessionUser(role, user)`; cleared on logout
+
+**CORS**:
+- `credentials: true`
+- Origin: `http://localhost:5173` (from `CORS_ORIGINS` env var)
+- Frontend sends `credentials: 'include'` on all `fetch` requests
+
+**Role-based access control** (`backend/src/middleware/role.js`):
+- `roleGuard(...allowedRoles)` reads `req.session.user`
+- Returns **401** when no user or no role in session (authentication required)
+- Returns **403** when user role is not in `allowedRoles` (authorization denied)
+- Calls `next()` when role matches
+
+**Route RBAC summary:**
+
+| Route | Method | Allowed Roles | Unauthenticated | Wrong Role |
+|-------|--------|---------------|-----------------|------------|
+| `/api/auth/me` | GET | any authenticated | 401 | N/A (returns user) |
+| `/api/hospitals/verified` | GET | doctor, admin | 401 | 403 |
+| `/api/hospitals/nearby` | GET | patient, doctor, hospital, admin | 401 | 403 |
+| `/api/hospitals` | GET | admin | 401 | 403 |
+| `/api/hospitals/pending` | GET | admin | 401 | 403 |
+| `/api/hospitals/:hospitalId` | GET | admin | 401 | 403 |
+| `/api/hospitals/:hospitalId/verify` | PATCH | admin | 401 | 403 |
+| `/api/doctors/requests` | GET | hospital | 401 | 403 |
+| `/api/doctors/:docId/verify` | PATCH | hospital | 401 | 403 |
+| `/api/doctors/list` | GET | hospital | 401 | 403 |
+| `/api/doctors/:docId/revoke` | DELETE | hospital | 401 | 403 |
+| `/api/doctors/request-verification` | POST | doctor | 401 | 403 |
+
+**Session user ID fields** (`sessionUser`):
+- `patient` → `id` = `patientId` (10-digit)
+- `doctor` → `id` = `docId` (8-digit)
+- `hospital` → `id` = `hospitalId` (6-digit), plus `hospitalId` field
+- `admin` → `id` = `'admin'`
+- `passwordHash` and `aadhaar` are never included in session user
+
 ### Seed data
 - 3 patients, 5 doctors (mixed verification statuses), 5 hospitals (3 verified including Apollo Hyderabad near `[78.4867, 17.3850]`, 2 pending)
 - All seeded accounts use password `password@123`
 
 ### Tests
-19 unit tests (ID generation, password hashing, Zod schemas). They exercise pure logic only — no live MongoDB is required — because no MongoDB server was available in this environment at build-verification time. `npm test` → **19 pass, 0 fail**.
+35 unit tests (ID generation, password hashing, Zod schemas, roleGuard middleware, sessionUser normalization, /api/auth/me behavior, hospital route RBAC). They exercise pure logic only — no live MongoDB is required — because no MongoDB server was available in this environment at build-verification time. `npm test` → **35 pass, 0 fail**.
 
 ## Frontend — `PRANA/frontend`
 
