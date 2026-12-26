@@ -47,13 +47,12 @@ export function AuthProvider({ children }) {
 
   /**
    * Fetch the latest session user from the backend and update state in place.
-   * Uses a functional state update so it never reads a stale `user` closure.
-   * Preserves patientId, docId, hospitalId, verificationStatus, etc. across reloads.
+   * Preserves all fields (patientId, docId, hospitalId, verificationStatus, etc.).
    */
   const refreshUser = async () => {
     try {
       const { user: fetchedUser } = await authAPI.me();
-      setUser((prev) => normalizeUser(fetchedUser.role || prev?.role, fetchedUser));
+      setUser(normalizeUser(fetchedUser.role || user?.role, fetchedUser));
     } catch (_) {
       // Session expired or invalid — clear state
       setUser(null);
@@ -63,7 +62,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let mounted = true;
     authAPI.me()
-      .then(({ user }) => { if (mounted) setUser(normalizeUser(user.role, user)); })
+      .then(({ user }) => { if (mounted) setUser(user); })
       .catch(() => { if (mounted) setUser(null); })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };

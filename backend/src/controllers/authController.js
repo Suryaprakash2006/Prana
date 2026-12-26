@@ -240,40 +240,12 @@ export async function logout(req, res) {
   });
 }
 
-/** GET /api/auth/me — re-fetches the latest record from MongoDB so verificationStatus,
- * hospitalId, and role-specific IDs are always current (never a frozen session snapshot).
- * Falls back to the session user if the DB is unavailable.
- */
+/** GET /api/auth/me */
 export async function me(req, res) {
   if (!req.session.user) {
     return res.status(401).json({ error: 'Not authenticated' });
   }
-  try {
-    const { role, id } = req.session.user;
-    let fresh;
-    switch (role) {
-      case 'patient':
-        fresh = await Patient.findOne({ patientId: id }).select('-passwordHash -aadhaar');
-        break;
-      case 'doctor':
-        fresh = await Doctor.findOne({ docId: id }).select('-passwordHash -aadhaar');
-        break;
-      case 'hospital':
-        fresh = await Hospital.findOne({ hospitalId: id }).select('-passwordHash');
-        break;
-      default:
-        return res.json({ user: req.session.user });
-    }
-    if (!fresh) {
-      return res.status(401).json({ error: 'User not found' });
-    }
-    const updated = sessionUser(role, fresh);
-    req.session.user = updated;
-    return res.json({ user: updated });
-  } catch (err) {
-    // DB unavailable or query failed — return the session user as fallback
-    return res.json({ user: req.session.user });
-  }
+  return res.json({ user: req.session.user });
 }
 
 const GENERATORS = {
