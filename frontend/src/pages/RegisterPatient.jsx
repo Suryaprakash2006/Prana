@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { Stethoscope, UserPlus } from 'lucide-react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, routeForRole } from '../context/AuthContext.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { authAPI } from '../api.js';
 
@@ -40,8 +40,14 @@ export default function RegisterPatient() {
         password: form.password
       });
       if (res.user) {
-        setCurrentUser(res.user);
-        navigate('/dashboard/patient', { replace: true });
+        setCurrentUser('patient', res.user);
+        const target = routeForRole(res.user.role || 'patient');
+        if (target) {
+          navigate(target, { replace: true });
+        } else {
+          setError('Unable to determine your portal. Please contact support.');
+          navigate('/login', { replace: true });
+        }
       }
     } catch (err) {
       setError(err.message || 'Registration failed.');

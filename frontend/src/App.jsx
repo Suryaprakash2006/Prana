@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import Layout from './components/Layout.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 // Pages
 import Landing from './pages/Landing.jsx';
@@ -33,28 +34,36 @@ export default function App() {
         <Route path="/dashboard/patient" element={
           <ProtectedRoute allowedRoles={['patient']}>
             <Layout>
-              <DashboardPatient />
+              <ErrorBoundary>
+                <DashboardPatient />
+              </ErrorBoundary>
             </Layout>
           </ProtectedRoute>
         } />
         <Route path="/dashboard/doctor" element={
           <ProtectedRoute allowedRoles={['doctor']}>
             <Layout>
-              <DashboardDoctor />
+              <ErrorBoundary>
+                <DashboardDoctor />
+              </ErrorBoundary>
             </Layout>
           </ProtectedRoute>
         } />
         <Route path="/dashboard/hospital" element={
           <ProtectedRoute allowedRoles={['hospital']}>
             <Layout>
-              <DashboardHospital />
+              <ErrorBoundary>
+                <DashboardHospital />
+              </ErrorBoundary>
             </Layout>
           </ProtectedRoute>
         } />
         <Route path="/dashboard/admin" element={
           <ProtectedRoute allowedRoles={['admin']}>
             <Layout>
-              <DashboardAdmin />
+              <ErrorBoundary>
+                <DashboardAdmin />
+              </ErrorBoundary>
             </Layout>
           </ProtectedRoute>
         } />

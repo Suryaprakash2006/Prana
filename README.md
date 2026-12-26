@@ -100,6 +100,8 @@ Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 - Unauthenticated users are redirected to `/login`.
 - The top-bar portal label derives strictly from `user.role` (Doctor Portal / Hospital Portal / Patient Portal / Admin Portal); it never falls back to "Patient Portal" for non-patient sessions.
 - On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
+- Role normalization: backend login/register responses for patient/doctor/hospital omit `role` (only admin includes it). The frontend re-derives `role` from the endpoint that produced the response via `normalizeUser(role, user)` and `routeForRole(role)`. If a role cannot be determined, navigation falls back to `/login` with an inline error message — never `/dashboard/undefined`.
+- ErrorBoundary wraps every dashboard route so runtime errors show a clear "Something went wrong" message instead of a blank page.
 
 ### UI notes
 - Show/hide password toggle on **every** password and retype-password input.

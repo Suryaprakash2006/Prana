@@ -4,6 +4,31 @@ import { authAPI } from '../api.js';
 
 const AuthContext = createContext(null);
 
+/** Known roles. Any value outside this set is treated as unauthenticated. */
+export const ROLES = ['patient', 'doctor', 'hospital', 'admin'];
+
+/**
+ * Normalize an auth response user so `role` is always present and valid.
+ * Backend login/register responses for patient/doctor/hospital return
+ * toPublicJSON() which omits `role`; only admin includes it. We re-derive
+ * role from the endpoint that produced the response.
+ */
+export function normalizeUser(role, user) {
+  if (!role || !ROLES.includes(role)) {
+    return { ...user, role: undefined };
+  }
+  return { ...user, role };
+}
+
+/**
+ * Map a normalized role to its dashboard route. Returns undefined for
+ * invalid/missing roles so callers can fall back to /login.
+ */
+export function routeForRole(role) {
+  if (!role || !ROLES.includes(role)) return undefined;
+  return `/dashboard/${role}`;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,10 +44,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
-   * Replace the current session user with a new one.
+   * Replace the current session user with a normalized one.
    * Called after login/register — fully replaces any previous role's state.
    */
-  const setCurrentUser = (u) => setUser(u);
+  const setCurrentUser = (role, u) => setUser(normalizeUser(role, u));
 
   /**
    * Clear the authenticated session (used on logout and before a new login).
@@ -45,7 +70,7 @@ export function AuthProvider({ children }) {
     setCurrentUser,
     clearUser,
     logout: handleLogout,
-    isAuthenticated: !!user,
+    isAuthenticated: !!user && ROLES.includes(user.role),
   };
 
   return (

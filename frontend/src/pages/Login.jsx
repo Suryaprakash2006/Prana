@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { UserCircle, User } from 'lucide-react';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, routeForRole } from '../context/AuthContext.jsx';
 
 import PasswordInput from '../components/PasswordInput.jsx';
 import { authAPI } from '../api.js';
@@ -33,8 +33,15 @@ export default function Login() {
         ? await authAPI.loginPatient(body)
         : await authAPI.loginDoctor(body);
       if (res.user) {
-        setCurrentUser(res.user);
-        navigate(`/dashboard/${mode}`, { replace: true });
+        // Normalize role (backend omits it from patient/doctor responses)
+        setCurrentUser(mode, res.user);
+        const target = routeForRole(res.user.role || mode);
+        if (target) {
+          navigate(target, { replace: true });
+        } else {
+          setError('Unable to determine your portal. Please contact support.');
+          navigate('/login', { replace: true });
+        }
       }
     } catch (err) {
       setError(err.message || 'Login failed. Try again.');
