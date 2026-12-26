@@ -124,16 +124,16 @@ All endpoints require `role: hospital` via session middleware. The hospital's ow
 
 Requires `role: doctor` or `role: admin` via session middleware.
 
-| Route | Method | Body | Notes |
-|-------|--------|------|-------|
-| `/api/hospitals/verified` | GET | — | List PRANA-verified hospitals for application (doctor + admin) |
-| `/api/doctors/request-verification` | POST | `{ hospitalId }` | Submit verification request to a hospital. Sets `doctor.hospitalId` and `verificationStatus = 'pending'` |
+| Route | Method | Allowed Roles | Notes |
+|-------|--------|---------------|-------|
+| `/api/hospitals/verified` | GET | doctor, admin | List PRANA-verified hospitals for application |
+| `/api/doctors/request-verification` | POST | doctor, admin | Submit verification request to a hospital. Sets `doctor.hospitalId` and `verificationStatus = 'pending'` |
 
 ### Stage 2: Hospital coordinates (GeoJSON 2dsphere)
 
-| Route | Method | Query params | Notes |
-|-------|--------|--------------|-------|
-| `/api/hospitals/nearby` | GET | `lat`, `lon`, `radiusKm?` | Verified hospitals sorted by distance (meters via `$maxDistance`; default 50 km) |
+| Route | Method | Allowed Roles | Query params | Notes |
+|-------|--------|---------------|--------------|-------|
+| `/api/hospitals/nearby` | GET | patient, doctor, hospital, admin | `lat`, `lon`, `radiusKm?` | Verified hospitals sorted by distance (meters via `$maxDistance`; default 50 km) |
 
 **Coordinate storage rules:**
 - Stored as GeoJSON `Point` with `[longitude, latitude]` ordering (lon first, lat second)

@@ -17,8 +17,7 @@ export default function RegisterDoctor() {
     studyBackground: '',
     specialization: '',
     password: '',
-    confirmPassword: '',
-    hospitalId: ''
+    confirmPassword: ''
   });
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
@@ -42,8 +41,7 @@ export default function RegisterDoctor() {
         aadhaar: form.aadhaar,
         studyBackground: form.studyBackground,
         specialization: form.specialization,
-        password: form.password,
-        hospitalId: form.hospitalId || null
+        password: form.password
       });
       if (res.user) {
         setCurrentUser('doctor', res.user);
@@ -145,19 +143,6 @@ export default function RegisterDoctor() {
               value={form.specialization}
               onChange={(e) => update('specialization', e.target.value)}
               required
-            />
-          </div>
-
-          <div>
-            <label className="label" htmlFor="hospitalId">Hospital ID (optional)</label>
-            <p className="text-xs text-slate-500 mb-1">Single-hospital membership; leave blank if unaffiliated.</p>
-            <input
-              id="hospitalId"
-              className="input"
-              placeholder="123456"
-              value={form.hospitalId}
-              onChange={(e) => update('hospitalId', e.target.value.replace(/\D/g, ''))}
-              maxLength="6"
             />
           </div>
 

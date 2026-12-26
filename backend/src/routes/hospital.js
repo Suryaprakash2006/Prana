@@ -107,7 +107,7 @@ router.get('/verified', roleGuard('doctor', 'admin'), async (req, res) => {
  * Returns PRANA-verified hospitals sorted by distance (GeoJSON 2dsphere).
  * Query params: lat, lon (degrees), radiusKm (kilometers).
  */
-router.get('/nearby', async (req, res) => {
+router.get('/nearby', roleGuard('patient', 'doctor', 'hospital', 'admin'), async (req, res) => {
   try {
     const { lat, lon, radiusKm } = req.query;
 
