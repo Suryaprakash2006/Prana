@@ -35,3 +35,43 @@ export const authAPI = {
   loginHospital: (d) => request('/api/auth/login/hospital', { method: 'POST', body: d }),
   loginAdmin: (d) => request('/api/auth/login/admin', { method: 'POST', body: d })
 };
+
+/** Admin: Hospital verification endpoints */
+export const adminAPI = {
+  listHospitals: () => request('/api/hospitals'),
+  listPendingHospitals: () => request('/api/hospitals/pending'),
+  getHospital: (hospitalId) => request(`/api/hospitals/${hospitalId}`),
+  verifyHospital: (hospitalId, verificationStatus) =>
+    request(`/api/hospitals/${hospitalId}/verify`, {
+      method: 'PATCH',
+      body: { verificationStatus }
+    })
+};
+
+/** Hospital: Doctor verification endpoints */
+export const hospitalAPI = {
+  listDoctorRequests: () => request('/api/doctors/requests'),
+  verifyDoctor: (docId, verificationStatus) =>
+    request(`/api/doctors/${docId}/verify`, {
+      method: 'PATCH',
+      body: { verificationStatus }
+    }),
+  listDoctors: () => request('/api/doctors/list'),
+  revokeDoctor: (docId) => request(`/api/doctors/${docId}/revoke`, { method: 'DELETE' })
+};
+
+/** Doctor: Hospital application endpoints */
+export const doctorAPI = {
+  listVerifiedHospitals: () => request('/api/hospitals/verified'),
+  submitVerificationRequest: (hospitalId) =>
+    request('/api/doctors/request-verification', { method: 'POST', body: { hospitalId } })
+};
+
+/** Public/Authenticated: Nearby hospitals */
+export const nearbyAPI = {
+  findNearbyHospitals: (lat, lon, radiusKm) => {
+    const params = new URLSearchParams({ lat: String(lat), lon: String(lon) });
+    if (radiusKm) params.set('radiusKm', String(radiusKm));
+    return request(`/api/hospitals/nearby?${params.toString()}`);
+  }
+};

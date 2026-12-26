@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Phone } from 'lucide-react';
+import { Stethoscope, Mail, Phone, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function DashboardPatient() {
   const { user } = useAuth();
@@ -62,6 +63,21 @@ export default function DashboardPatient() {
           <li>Your Aadhaar is never returned in responses (prototype security rule).</li>
           <li>Sign out from the top navigation when done.</li>
         </ul>
+      </div>
+
+      <div className="card">
+        <h3 className="font-bold text-slate-900 mb-3">Nearby Hospitals</h3>
+        <div className="flex gap-3">
+          <Link
+            to="/nearby-hospitals"
+            className="flex-1 btn-primary py-2.5 text-center"
+          >
+            <MapPin className="w-4 h-4 mr-2" /> Find Nearby
+          </Link>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          Discover PRANA-verified hospitals near your location.
+        </p>
       </div>
     </div>
   );

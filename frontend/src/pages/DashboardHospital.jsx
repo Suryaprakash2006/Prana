@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Building2, Mail, MapPin } from 'lucide-react';
+import { Building2, Mail, MapPin, Clock, UserPlus, User } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const statusColor = {
   pending: 'bg-yellow-50 text-yellow-700 border-yellow-100',
@@ -17,6 +18,7 @@ export default function DashboardHospital() {
   const idMissing = !user.hospitalId;
   const hospitalName = user.hospitalName || user.name || 'Hospital';
   const contactEmail = user.contact?.email || user.email || 'Not provided';
+  const isPranaVerified = status === 'verified';
 
   return (
     <div className="space-y-6">
@@ -48,7 +50,7 @@ export default function DashboardHospital() {
             <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
               <MapPin className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900">Verification</h3>
+            <h3 className="font-bold text-slate-900">PRANA Verification</h3>
           </div>
           <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[status] || statusColor.pending}`}>
             {status}
@@ -65,6 +67,61 @@ export default function DashboardHospital() {
           <p className="text-slate-600">{contactEmail}</p>
         </div>
       </div>
+
+      {!isPranaVerified && (
+        <div className="card bg-yellow-50 border border-yellow-100">
+          <div className="flex items-start gap-3">
+            <Clock className="w-5 h-5 text-yellow-700 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Verification Pending</h3>
+              <p className="text-sm text-slate-600 mt-1">
+                Your hospital has not yet been verified by PRANA admin. Doctor verification
+                requests will be available once your hospital is approved.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isPranaVerified && (
+        <div className="grid md:grid-cols-2 gap-6">
+          <div className="card">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+                <UserPlus className="w-5 h-5" />
+              </div>
+              <h3 className="font-bold text-slate-900">Doctor Requests</h3>
+            </div>
+            <p className="text-sm text-slate-600 mb-4">
+              Review and approve/reject doctors requesting to join your hospital.
+            </p>
+            <Link
+              to="/dashboard/hospital/requests"
+              className="btn-primary w-full py-2.5 text-center"
+            >
+              Manage Requests
+            </Link>
+          </div>
+
+          <div className="card">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+                <User className="w-5 h-5" />
+              </div>
+              <h3 className="font-bold text-slate-900">Doctors List</h3>
+            </div>
+            <p className="text-sm text-slate-600 mb-4">
+              View verified doctors and revoke hospital access when needed.
+            </p>
+            <Link
+              to="/dashboard/hospital/doctors"
+              className="btn-primary w-full py-2.5 text-center"
+            >
+              View Doctors
+            </Link>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <h3 className="font-bold text-slate-900 mb-3">Notes</h3>

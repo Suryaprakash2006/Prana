@@ -16,6 +16,12 @@ import DashboardPatient from './pages/DashboardPatient.jsx';
 import DashboardDoctor from './pages/DashboardDoctor.jsx';
 import DashboardHospital from './pages/DashboardHospital.jsx';
 import DashboardAdmin from './pages/DashboardAdmin.jsx';
+import AdminHospitals from './pages/AdminHospitals.jsx';
+import AdminHospitalDetail from './pages/AdminHospitalDetail.jsx';
+import HospitalDoctorRequests from './pages/HospitalDoctorRequests.jsx';
+import HospitalDoctorsList from './pages/HospitalDoctorsList.jsx';
+import DoctorHospitalSearch from './pages/DoctorHospitalSearch.jsx';
+import NearbyHospitals from './pages/NearbyHospitals.jsx';
 
 export default function App() {
   return (
@@ -29,6 +35,17 @@ export default function App() {
         <Route path="/register/hospital" element={<RegisterHospital />} />
         <Route path="/hospital/login" element={<HospitalLogin />} />
         <Route path="/admin/login" element={<AdminLogin />} />
+
+        {/* Nearby hospitals — accessible to any authenticated user */}
+        <Route path="/nearby-hospitals" element={
+          <ProtectedRoute allowedRoles={['patient', 'doctor', 'hospital', 'admin']}>
+            <Layout>
+              <ErrorBoundary>
+                <NearbyHospitals />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
 
         {/* Protected dashboards — each guarded by the matching role only */}
         <Route path="/dashboard/patient" element={
@@ -63,6 +80,57 @@ export default function App() {
             <Layout>
               <ErrorBoundary>
                 <DashboardAdmin />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
+
+        {/* Admin: Hospital verification */}
+        <Route path="/admin/hospitals" element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <Layout>
+              <ErrorBoundary>
+                <AdminHospitals />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/hospitals/:hospitalId" element={
+          <ProtectedRoute allowedRoles={['admin']}>
+            <Layout>
+              <ErrorBoundary>
+                <AdminHospitalDetail />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
+
+        {/* Hospital: Doctor verification */}
+        <Route path="/dashboard/hospital/requests" element={
+          <ProtectedRoute allowedRoles={['hospital']}>
+            <Layout>
+              <ErrorBoundary>
+                <HospitalDoctorRequests />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
+        <Route path="/dashboard/hospital/doctors" element={
+          <ProtectedRoute allowedRoles={['hospital']}>
+            <Layout>
+              <ErrorBoundary>
+                <HospitalDoctorsList />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
+
+        {/* Doctor: Hospital application */}
+        <Route path="/dashboard/doctor/hospitals" element={
+          <ProtectedRoute allowedRoles={['doctor']}>
+            <Layout>
+              <ErrorBoundary>
+                <DoctorHospitalSearch />
               </ErrorBoundary>
             </Layout>
           </ProtectedRoute>

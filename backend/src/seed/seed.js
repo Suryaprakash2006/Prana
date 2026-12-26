@@ -8,7 +8,7 @@ import Hospital from '../models/Hospital.js';
 import { hashPassword } from '../utils/password.js';
 
 /**
- * PRANA Stage 1 seeder.
+ * PRANA Stage 2 seeder.
  *
  * IMPORTANT: EVERY seeded account uses the exact password `password@123`.
  * No other password may appear in seed scripts, fixtures, or docs.
@@ -51,6 +51,26 @@ const doctors = [
     specialization: 'Pediatrics',
     hospitalId: null,
     verificationStatus: 'rejected'
+  },
+  {
+    name: 'Dr. Suresh Reddy',
+    phone: '9123456704',
+    email: 'suresh.reddy@example.com',
+    aadhaar: '777777777777',
+    studyBackground: 'MBBS, MD (Cardiology), Apollo Hospitals',
+    specialization: 'Cardiology',
+    hospitalId: null,
+    verificationStatus: 'pending'
+  },
+  {
+    name: 'Dr. Priya Desai',
+    phone: '9123456705',
+    email: 'priya.desai@example.com',
+    aadhaar: '888888888888',
+    studyBackground: 'MBBS, MS (Gynecology), Safdarjung Hospital',
+    specialization: 'Gynecology',
+    hospitalId: null,
+    verificationStatus: 'pending'
   }
 ];
 
@@ -80,6 +100,32 @@ const hospitals = [
     },
     contact: { phone: '02033334444', email: 'contact@riverview.example' },
     verificationStatus: 'pending'
+  },
+  {
+    hospitalName: 'Apollo Health Center',
+    ceaRegistrationNumber: 'CEA-1003',
+    location: {
+      address: '78 MG Road',
+      city: 'Chennai',
+      state: 'Tamil Nadu',
+      pincode: '600001',
+      geo: { type: 'Point', coordinates: [80.2707, 13.0827] }
+    },
+    contact: { phone: '04433334444', email: 'info@apollohealth.example' },
+    verificationStatus: 'verified'
+  },
+  {
+    hospitalName: 'Fortis Wellness',
+    ceaRegistrationNumber: 'CEA-1004',
+    location: {
+      address: '56 Hospital Avenue',
+      city: 'Delhi',
+      state: 'Delhi',
+      pincode: '110001',
+      geo: { type: 'Point', coordinates: [77.2090, 28.6139] }
+    },
+    contact: { phone: '01144445555', email: 'contact@fortiswellness.example' },
+    verificationStatus: 'pending'
   }
 ];
 
@@ -103,7 +149,7 @@ async function run() {
     hospitals.map((h) => ({ ...h, passwordHash: hashed }))
   );
 
-  console.log('=== PRANA Stage 1 Seed Complete ===');
+  console.log('=== PRANA Stage 2 Seed Complete ===');
   console.log(`Seed password (ALL accounts): ${SEED_PASSWORD}`);
   console.log('\nPatients:');
   createdPatients.forEach((p) =>

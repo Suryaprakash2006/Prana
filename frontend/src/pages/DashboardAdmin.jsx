@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Shield, Users, Mail } from 'lucide-react';
+import { Shield, Users, Mail, Building2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function DashboardAdmin() {
   const { user } = useAuth();
@@ -52,6 +53,21 @@ export default function DashboardAdmin() {
           </div>
           <p className="text-slate-600">{user.email || 'Not provided'}</p>
         </div>
+      </div>
+
+      <div className="card">
+        <h3 className="font-bold text-slate-900 mb-3">Hospital Verification</h3>
+        <div className="flex gap-3">
+          <Link
+            to="/admin/hospitals"
+            className="flex-1 btn-primary py-2.5 text-center"
+          >
+            <Building2 className="w-4 h-4 mr-2" /> Manage Hospitals
+          </Link>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          Approve or reject pending hospital registrations.
+        </p>
       </div>
 
       <div className="card">

@@ -1,7 +1,7 @@
-﻿# PRANA — Stage 1 (Auth & Portals)
+﻿# PRANA — Stage 2 (Verification & Management)
 
-PRANA Stage 1 is a prototype authentication system with four account types:
-**Patient, Doctor, Hospital, Admin**. Backend + frontend built together; UI is built to its full Stage 1 scope (clean layout, clear hierarchy, accessible controls, responsive states).
+PRANA Stage 2 adds verification workflows and management portals on top of Stage 1 authentication.
+Backend + frontend built together; UI is built to its full Stage 2 scope (clean layout, clear hierarchy, accessible controls, responsive states).
 
 > **IMPORTANT — Seeded credential rule:** Every seeded/test account (Patient, Doctor, Hospital) uses the exact password `password@123`. No other password appears in seed scripts, fixtures, or docs.
 
@@ -30,7 +30,7 @@ PRANA/                          # workspace root (this README)
 PORT=4000
 MONGODB_URI=mongodb://localhost:27017/prana
 CORS_ORIGINS=http://localhost:5173
-SESSION_SECRET=prana-stage1-dev-secret-change-in-production
+SESSION_SECRET=prana-stage2-dev-secret-change-in-production
 PRANA_ADMIN_CODE=1234567890
 ```
 CORS is configured with `credentials: true` for `http://localhost:5173`.
@@ -76,6 +76,43 @@ The `user` object shape differs by role (backend `toPublicJSON()` omits `role` a
 
 Frontend normalization helpers (`AuthContext.jsx`): `normalizeUser(role, user)`, `routeForRole(role)`, `displayNameForUser(user)`. On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
 
+### Stage 2: Hospital verification (Admin only)
+
+All endpoints require `role: admin` via session middleware.
+
+| Route | Method | Body | Notes |
+|-------|--------|------|-------|
+| `/api/hospitals` | GET | — | List all hospitals |
+| `/api/hospitals/pending` | GET | — | List pending hospitals |
+| `/api/hospitals/:hospitalId` | GET | — | Hospital detail with doctor count |
+| `/api/hospitals/:hospitalId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject hospital |
+
+### Stage 2: Doctor verification (Hospital only)
+
+All endpoints require `role: hospital` via session middleware. The hospital's own `hospitalId` is derived from the session.
+
+| Route | Method | Body | Notes |
+|-------|--------|------|-------|
+| `/api/doctors/requests` | GET | — | Pending doctor requests for this hospital |
+| `/api/doctors/:docId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject doctor |
+| `/api/doctors/list` | GET | — | Verified doctors at this hospital |
+| `/api/doctors/:docId/revoke` | DELETE | — | Revoke/remove doctor from hospital |
+
+### Stage 2: Doctor hospital application (Doctor only)
+
+Requires `role: doctor` via session middleware.
+
+| Route | Method | Body | Notes |
+|-------|--------|------|-------|
+| `/api/hospitals/verified` | GET | — | List PRANA-verified hospitals for application |
+| `/api/doctors/request-verification` | POST | `{ hospitalId }` | Submit verification request to a hospital |
+
+### Stage 2: Nearby hospitals (GeoJSON 2dsphere)
+
+| Route | Method | Query params | Notes |
+|-------|--------|--------------|-------|
+| `/api/hospitals/nearby` | GET | `lat`, `lon`, `radiusKm?` | Verified hospitals sorted by distance (meters via `$maxDistance`; default 50 km) |
+
 ### Tests
 19 unit tests (ID generation, password hashing, Zod schemas). They exercise pure logic only — no live MongoDB is required — because no MongoDB server was available in this environment at build-verification time. `npm test` → **19 pass, 0 fail**.
 
@@ -88,47 +125,77 @@ VITE_API_BASE_URL=http://localhost:4000
 Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 
 ### UI routes
-| Route | Description |
-|-------|-------------|
-| `/` | Landing page with portal overview |
-| `/login` | Patient/Doctor toggle login |
-| `/register/patient` | Patient registration |
-| `/register/doctor` | Doctor registration |
-| `/hospital/login` | Hospital login |
-| `/admin/login` | Admin login (10-digit code) |
-| `/dashboard/patient`, `/dashboard/doctor`, `/dashboard/hospital`, `/dashboard/admin` | Portals (protected, show generated IDs + logout) |
+
+| Route | Access | Description |
+|-------|--------|-------------|
+| `/` | Public | Landing page with portal overview |
+| `/login` | Public | Patient/Doctor toggle login |
+| `/register/patient` | Public | Patient registration |
+| `/register/doctor` | Public | Doctor registration |
+| `/register/hospital` | Public | Hospital registration |
+| `/hospital/login` | Public | Hospital login |
+| `/admin/login` | Public | Admin login (10-digit code) |
+| `/dashboard/patient` | patient | Patient portal — ID, email, role, nearby hospitals link |
+| `/dashboard/doctor` | doctor | Doctor portal — ID, verification, hospital membership |
+| `/dashboard/hospital` | hospital | Hospital portal — PRANA verification status, doctor management |
+| `/dashboard/admin` | admin | Admin portal — hospital verification management |
+| `/nearby-hospitals` | any authenticated | GeoJSON nearby hospital discovery with geolocation |
+| `/admin/hospitals` | admin | List all hospitals, approve/reject pending |
+| `/admin/hospitals/:hospitalId` | admin | Hospital detail view |
+| `/dashboard/hospital/requests` | hospital | Pending doctor requests (approve/reject) |
+| `/dashboard/hospital/doctors` | hospital | Verified doctors list (revoke/remove) |
+| `/dashboard/doctor/hospitals` | doctor | Search verified hospitals, submit verification request |
 
 ### Route guards
-- Every dashboard route is guarded by `ProtectedRoute` with an `allowedRoles` list matching exactly one role:
-  - `/dashboard/patient` → `patient` only
-  - `/dashboard/doctor` → `doctor` only
-  - `/dashboard/hospital` → `hospital` only
-  - `/dashboard/admin` → `admin` only
-- A user who navigates to a dashboard not matching their role is redirected to their own dashboard (e.g., a doctor on `/dashboard/patient` goes to `/dashboard/doctor`).
+- Every dashboard route is guarded by `ProtectedRoute` with an `allowedRoles` list matching exactly one role.
+- `/nearby-hospitals` is accessible to any authenticated role.
+- A user who navigates to a dashboard not matching their role is redirected to their own dashboard.
 - Unauthenticated users are redirected to `/login`.
-- The top-bar portal label derives strictly from `user.role` (Doctor Portal / Hospital Portal / Patient Portal / Admin Portal); it never falls back to "Patient Portal" for non-patient sessions.
-- On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
-- Role normalization: backend login/register responses for patient/doctor/hospital omit `role` (only admin includes it). The frontend re-derives `role` from the endpoint that produced the response via `normalizeUser(role, user)` and `routeForRole(role)`. If a role cannot be determined, navigation falls back to `/login` with an inline error message — never `/dashboard/undefined`.
-- ErrorBoundary wraps every dashboard route so runtime errors show a clear "Something went wrong" message instead of a blank page.
+- The top-bar portal label derives strictly from `user.role`.
+- On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks.
+- ErrorBoundary wraps every dashboard route so runtime errors show a clear message instead of a blank page.
+
+### Stage 2 behaviors
+
+**PRANA Admin — Hospital Verification:**
+- Lists all hospitals with their verification status (pending/verified/rejected).
+- Pending hospitals can be approved or rejected from the list or detail view.
+- Hospital detail shows CEA number, location, contact, and affiliated doctor count.
+
+**Hospital Portal — Two-Tier Doctor Verification:**
+- Tier 1: If the hospital is not PRANA-verified (`verificationStatus !== 'verified'`), shows "Verification Pending" and hides doctor management.
+- Tier 2: Once PRANA-verified, shows "Doctor Requests" (approve/reject pending doctors) and "Doctors List" (view verified doctors, revoke/remove).
+
+**Doctor Portal — Single-Hospital Membership:**
+- When unverified (no hospital affiliation), shows "Apply to Hospital" linking to verified hospital search.
+- When a request is pending, shows pending status and waits for hospital response.
+- When rejected, allows re-applying to another verified hospital.
+- When approved (verified + hospitalId), hides application controls and shows affiliation info.
+- Only after revocation by the hospital can the doctor apply again.
+
+**Nearest Hospital Discovery (GeoJSON 2dsphere):**
+- Backend: `GET /api/hospitals/nearby?lat=&lon=&radiusKm=` returns verified hospitals sorted by distance.
+- Frontend: auto-requests geolocation on page load; if permission denied, clearly displays "Permissions are not given" and disables geo lookup gracefully.
 
 ### UI notes
 - Show/hide password toggle on **every** password and retype-password input.
 - Accessible controls: labels, `aria-invalid`, `aria-describedby`, `aria-label`/`aria-pressed` on toggle, focus outlines, keyboard-navigable.
 - Responsive: mobile-first, stacked forms on small screens, grid dashboards.
-- **No forgot-password** (out of Stage 1 scope).
+- **No forgot-password** (out of scope).
 - Generated IDs (patientId/docId/hospitalId) displayed prominently on dashboards; logout in top nav.
 
-## Assumptions (for Stage 2)
-1. No local MongoDB was available, so backend tests cover pure logic; integration tests against a live DB can be added in Stage 2.
+## Assumptions (for Stage 3)
+1. No local MongoDB was available, so backend tests cover pure logic; integration tests against a live DB can be added later.
 2. Prototype stores `aadhaar` as plaintext with explicit TODOs (hash/encrypt, never log, never return).
 3. Admin is session-based via `PRANA_ADMIN_CODE`; no admin model yet.
-4. Doctor/hospital `verificationStatus` is set at registration/seed; actual verification workflow is Stage 2.
-5. `hospitalId` on Doctor is a plain string reference to `Hospital.hospitalId` (single-hospital membership).
+4. Doctor `verificationStatus` represents hospital membership verification (pending = applied, verified = approved member, rejected = turned away).
+5. Doctor `hospitalId` is a plain string reference to `Hospital.hospitalId` (single-hospital membership).
+6. Hospital verification requests are tracked via Doctor's `hospitalId` + `verificationStatus` fields (no separate request collection in prototype).
 
 ## Seeded credentials (all passwords `password@123`)
-Run `npm run seed` (requires MongoDB). Seeds 3 patients, 3 doctors (mixed verification statuses), 2 hospitals. Generated IDs are printed by the seeder. Any seeded account can log in with `password@123`.
+Run `npm run seed` (requires MongoDB). Seeds 3 patients, 5 doctors (mixed verification statuses), 4 hospitals (2 verified, 2 pending). Generated IDs are printed by the seeder. Any seeded account can log in with `password@123`.
 
-## Verification summary (Stage 1)
+## Verification summary (Stage 2)
 - `npm test` (backend): **19 passing, 0 failing**
 - `npm run build` (frontend): **zero errors**
-- Next step: Stage 2 (verification workflows, protected API middleware, doctor/hospital management)
+- Next step: Stage 3 (patient-facing features, appointment booking, etc.)

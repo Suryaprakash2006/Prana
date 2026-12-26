@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Clock, Key } from 'lucide-react';
+import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const statusColor = {
   pending: 'bg-yellow-50 text-yellow-700 border-yellow-100',
@@ -15,6 +16,8 @@ export default function DashboardDoctor() {
   const status = user.verificationStatus || 'pending';
   const docId = user.docId || '—';
   const idMissing = !user.docId;
+  const hasHospital = !!user.hospitalId;
+  const isApproved = status === 'verified' && hasHospital;
 
   return (
     <div className="space-y-6">
@@ -63,6 +66,60 @@ export default function DashboardDoctor() {
           <p className="text-slate-600">{user.email || 'Not provided'}</p>
         </div>
       </div>
+
+      {!isApproved && (
+        <div className="card bg-yellow-50 border border-yellow-100">
+          <div className="flex items-start gap-3">
+            <Building2 className="w-5 h-5 text-yellow-700 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Hospital Membership</h3>
+              <p className="text-sm text-slate-600 mt-1">
+                {status === 'pending' && hasHospital
+                  ? 'Your verification request is pending hospital approval.'
+                  : status === 'rejected'
+                    ? 'Your previous application was rejected. You may apply to another verified hospital.'
+                    : 'You are not affiliated with any hospital. Apply to a PRANA-verified hospital below.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!isApproved && (
+        <div className="card">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <h3 className="font-bold text-slate-900">Apply to Hospital</h3>
+          </div>
+          <p className="text-sm text-slate-600 mb-4">
+            Search PRANA-verified hospitals and submit a verification request.
+          </p>
+          <Link
+            to="/dashboard/doctor/hospitals"
+            className="btn-primary w-full py-2.5 text-center"
+          >
+            Browse Hospitals <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+          </Link>
+        </div>
+      )}
+
+      {isApproved && (
+        <div className="card bg-prana-50 border border-prana-100">
+          <div className="flex items-start gap-3">
+            <Building2 className="w-5 h-5 text-prana-700 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Hospital Affiliation</h3>
+              <p className="text-sm text-slate-600 mt-1">
+                You are verified at hospital <span className="font-medium">{user.hospitalId}</span>.
+                Application controls are hidden. Contact your hospital to revoke access if you
+                wish to apply elsewhere.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <h3 className="font-bold text-slate-900 mb-3">Profile</h3>
