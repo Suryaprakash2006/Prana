@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Search, ArrowLeft, Building2, AlertCircle, RefreshCw } from 'lucide-react';
+import { MapPin, ArrowLeft, Building2, AlertCircle, RefreshCw } from 'lucide-react';
 import { nearbyAPI } from '../api.js';
 
 export default function NearbyHospitals() {
@@ -12,7 +12,13 @@ export default function NearbyHospitals() {
   const [center, setCenter] = useState(null);
   const [radiusKm, setRadiusKm] = useState(10);
 
-  const fetchNearby = (lat, lon) => {
+  /** Single geolocation + API fetch flow. Used by both mount auto-fetch and manual retry. */
+  const fetchNearby = () => {
+    if (!('geolocation' in navigator)) {
+      setError('Geolocation is not supported by your browser.');
+      setPermission('unsupported');
+      return;
+    }
     setLoading(true);
     setError('');
     navigator.geolocation.getCurrentPosition(
@@ -44,60 +50,11 @@ export default function NearbyHospitals() {
       setPermission('unsupported');
       return;
     }
-    setLoading(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setCenter({ lat: latitude, lon: longitude });
-        setPermission('granted');
-        try {
-          const { hospitals } = await nearbyAPI.findNearbyHospitals(latitude, longitude, radiusKm);
-          setHospitals(hospitals);
-        } catch (err) {
-          setError(err.message || 'Failed to find nearby hospitals');
-        } finally {
-          setLoading(false);
-        }
-      },
-      (err) => {
-        setPermission('denied');
-        setError('Permissions are not given');
-        setLoading(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+    fetchNearby();
   }, []);
 
   const handleFindNearby = () => {
-    if (!('geolocation' in navigator)) {
-      setError('Geolocation is not supported by your browser.');
-      setPermission('unsupported');
-      return;
-    }
-    // Re-run the same auto-fetch logic
-    setLoading(true);
-    setError('');
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude } = pos.coords;
-        setCenter({ lat: latitude, lon: longitude });
-        setPermission('granted');
-        try {
-          const { hospitals } = await nearbyAPI.findNearbyHospitals(latitude, longitude, radiusKm);
-          setHospitals(hospitals);
-        } catch (err) {
-          setError(err.message || 'Failed to find nearby hospitals');
-        } finally {
-          setLoading(false);
-        }
-      },
-      (err) => {
-        setPermission('denied');
-        setError('Permissions are not given');
-        setLoading(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+    fetchNearby();
   };
 
   const handleRetry = () => {
@@ -105,6 +62,7 @@ export default function NearbyHospitals() {
     setPermission(null);
     setHospitals([]);
     setCenter(null);
+    fetchNearby();
   };
 
   return (

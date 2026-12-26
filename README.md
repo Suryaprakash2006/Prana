@@ -151,7 +151,8 @@ Requires `role: doctor` or `role: admin` via session middleware.
 
 **Route mounting order** (`backend/src/server.js`):
 - `/api/auth` mounted first, then `/api/hospitals`, then `/api/doctors`
-- No shadowing: `/api/hospitals/verified` and `/api/hospitals/nearby` are sub-routes of `/api/hospitals` and do not conflict with `/api/auth` routes
+- Within `backend/src/routes/hospital.js`, `GET /verified` and `GET /nearby` are defined **before** `GET /:hospitalId` and `PATCH /:hospitalId/verify` to prevent Express route shadowing (where `:hospitalId` would otherwise match `/verified` or `/nearby` as a parameter value)
+- No shadowing: `/api/hospitals/verified` and `/api/hospitals/nearby` are correctly matched as static routes, not as `:hospitalId` parameters
 
 **Session middleware** (`express-session`):
 - Cookie name: `connect.sid` (httpOnly, `sameSite: 'lax'`, `secure: false` in dev)

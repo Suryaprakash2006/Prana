@@ -32,6 +32,74 @@ router.get('/pending', roleGuard('admin'), async (req, res) => {
 });
 
 /**
+ * GET /api/hospitals/verified
+ * Doctor or Admin: list PRANA-verified hospitals (for application).
+ * Must be defined before /:hospitalId to avoid route shadowing.
+ */
+router.get('/verified', roleGuard('doctor', 'admin'), async (req, res) => {
+  try {
+    const hospitals = await Hospital.find(
+      { verificationStatus: 'verified' },
+      'hospitalId hospitalName ceaRegistrationNumber location contact verificationStatus'
+    ).sort({ hospitalName: 1 });
+    return res.json({ hospitals });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to list verified hospitals' });
+  }
+});
+
+/**
+ * GET /api/hospitals/nearby?lat=&lon=&radiusKm=
+ * Returns PRANA-verified hospitals sorted by distance (GeoJSON 2dsphere).
+ * Query params: lat, lon (degrees), radiusKm (kilometers).
+ * Must be defined before /:hospitalId to avoid route shadowing.
+ */
+router.get('/nearby', roleGuard('patient', 'doctor', 'hospital', 'admin'), async (req, res) => {
+  try {
+    const { lat, lon, radiusKm } = req.query;
+
+    if (!lat || !lon) {
+      return res.status(400).json({ error: 'lat and lon query parameters are required' });
+    }
+
+    const latitude = parseFloat(lat);
+    const longitude = parseFloat(lon);
+    const maxDistanceMeters = radiusKm ? parseFloat(radiusKm) * 1000 : 50000; // default 50 km
+
+    if (isNaN(latitude) || isNaN(longitude)) {
+      return res.status(400).json({ error: 'lat and lon must be valid numbers' });
+    }
+
+    const hospitals = await Hospital.find({
+      verificationStatus: 'verified',
+      'location.geo': {
+        $near: {
+          $geometry: { type: 'Point', coordinates: [longitude, latitude] },
+          $maxDistance: maxDistanceMeters
+        }
+      }
+    })
+      .select('hospitalId hospitalName ceaRegistrationNumber location contact verificationStatus')
+      .limit(50);
+
+    // Compute distance for each hospital (in km) using $near ordering already sorts by distance
+    const hospitalsWithDistance = hospitals.map((h) => {
+      const obj = h.toPublicJSON();
+      return obj;
+    });
+
+    return res.json({
+      hospitals: hospitalsWithDistance,
+      count: hospitalsWithDistance.length,
+      center: { lat: latitude, lon: longitude },
+      radiusKm: maxDistanceMeters / 1000
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to find nearby hospitals' });
+  }
+});
+
+/**
  * GET /api/hospitals/:hospitalId
  * Admin: hospital detail view.
  */
@@ -83,72 +151,6 @@ router.patch('/:hospitalId/verify', roleGuard('admin'), async (req, res) => {
     });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to update hospital verification' });
-  }
-});
-
-/**
- * GET /api/hospitals/verified
- * Doctor or Admin: list PRANA-verified hospitals (for application).
- */
-router.get('/verified', roleGuard('doctor', 'admin'), async (req, res) => {
-  try {
-    const hospitals = await Hospital.find(
-      { verificationStatus: 'verified' },
-      'hospitalId hospitalName ceaRegistrationNumber location contact verificationStatus'
-    ).sort({ hospitalName: 1 });
-    return res.json({ hospitals });
-  } catch (err) {
-    return res.status(500).json({ error: 'Failed to list verified hospitals' });
-  }
-});
-
-/**
- * GET /api/hospitals/nearby?lat=&lon=&radiusKm=
- * Returns PRANA-verified hospitals sorted by distance (GeoJSON 2dsphere).
- * Query params: lat, lon (degrees), radiusKm (kilometers).
- */
-router.get('/nearby', roleGuard('patient', 'doctor', 'hospital', 'admin'), async (req, res) => {
-  try {
-    const { lat, lon, radiusKm } = req.query;
-
-    if (!lat || !lon) {
-      return res.status(400).json({ error: 'lat and lon query parameters are required' });
-    }
-
-    const latitude = parseFloat(lat);
-    const longitude = parseFloat(lon);
-    const maxDistanceMeters = radiusKm ? parseFloat(radiusKm) * 1000 : 50000; // default 50 km
-
-    if (isNaN(latitude) || isNaN(longitude)) {
-      return res.status(400).json({ error: 'lat and lon must be valid numbers' });
-    }
-
-    const hospitals = await Hospital.find({
-      verificationStatus: 'verified',
-      'location.geo': {
-        $near: {
-          $geometry: { type: 'Point', coordinates: [longitude, latitude] },
-          $maxDistance: maxDistanceMeters
-        }
-      }
-    })
-      .select('hospitalId hospitalName ceaRegistrationNumber location contact verificationStatus')
-      .limit(50);
-
-    // Compute distance for each hospital (in km) using $near ordering already sorts by distance
-    const hospitalsWithDistance = hospitals.map((h) => {
-      const obj = h.toPublicJSON();
-      return obj;
-    });
-
-    return res.json({
-      hospitals: hospitalsWithDistance,
-      count: hospitalsWithDistance.length,
-      center: { lat: latitude, lon: longitude },
-      radiusKm: maxDistanceMeters / 1000
-    });
-  } catch (err) {
-    return res.status(500).json({ error: 'Failed to find nearby hospitals' });
   }
 });
 
