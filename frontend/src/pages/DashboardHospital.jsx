@@ -1,5 +1,6 @@
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Building2, Mail, MapPin, Clock, UserPlus, User } from 'lucide-react';
+import { Building2, Mail, MapPin, Clock, UserPlus, User, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const statusColor = {
@@ -9,7 +10,8 @@ const statusColor = {
 };
 
 export default function DashboardHospital() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!user) return null;
 
@@ -20,13 +22,43 @@ export default function DashboardHospital() {
   const contactEmail = user.contact?.email || user.email || 'Not provided';
   const isPranaVerified = status === 'verified';
 
+  // Re-fetch auth state on mount and when window regains focus
+  useEffect(() => {
+    let mounted = true;
+    const handleFocus = () => {
+      if (mounted) refreshUser();
+    };
+    window.addEventListener('focus', handleFocus);
+    refreshUser();
+    return () => {
+      mounted = false;
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [refreshUser]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refreshUser();
+    setRefreshing(false);
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900">Hospital Portal</h2>
-        <p className="text-slate-600 mt-1">
-          Welcome back, {hospitalName}. Manage your hospital profile and verification.
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Hospital Portal</h2>
+          <p className="text-slate-600 mt-1">
+            Welcome back, {hospitalName}. Manage your hospital profile and verification.
+          </p>
+        </div>
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="btn-outline text-sm py-1.5 px-3"
+          title="Refresh profile"
+        >
+          {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
+        </button>
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">

@@ -74,7 +74,9 @@ The `user` object shape differs by role (backend `toPublicJSON()` omits `role` a
 | **hospital** | `hospitalName`, `contact.email`, `hospitalId`, `verificationStatus` | `user.hospitalId` (6-digit) |
 | **admin** | `role: 'admin'`, `id: 'admin'`, `name`, `email` | `user.id` |
 
-Frontend normalization helpers (`AuthContext.jsx`): `normalizeUser(role, user)`, `routeForRole(role)`, `displayNameForUser(user)`. On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
+Frontend normalization helpers (`AuthContext.jsx`): `normalizeUser(role, user)`, `routeForRole(role)`, `displayNameForUser(user)`. On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session. `refreshUser()` re-fetches `GET /api/auth/me` and updates state in place, preserving all fields (`patientId`, `docId`, `hospitalId`, `verificationStatus`, etc.) across reloads and navigation.
+
+**Live auth sync:** Dashboard pages re-fetch `authAPI.me()` on mount and on window `focus` events so approvals/rejections made in the Hospital or Admin portals are reflected on the Doctor portal without requiring re-login. A manual refresh button is also available on each dashboard.
 
 ### Stage 2: Hospital verification (Admin only)
 
@@ -254,10 +256,11 @@ Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 
 **Doctor Portal — Single-Hospital Membership:**
 - When unverified (no hospital affiliation), shows "Apply to Hospital" linking to verified hospital search.
-- When a request is pending, shows pending status and waits for hospital response.
-- When rejected, allows re-applying to another verified hospital.
-- When approved (verified + hospitalId), hides application controls and shows affiliation info.
+- When a verification request is pending (`verificationStatus === 'pending'` with `hospitalId` set), shows `Verification pending` with the hospital ID and hides `Browse Hospitals`.
+- When rejected (`verificationStatus === 'rejected'` with no `hospitalId`), allows re-applying to another verified hospital.
+- When approved (`verificationStatus === 'verified'` with `hospitalId` set), shows accepted/verified status with that hospital's ID and hides `Browse Hospitals` until the hospital revokes/removes the doctor.
 - Only after revocation by the hospital can the doctor apply again.
+- On submit, the target hospital is marked `Applied` (disabled) immediately with confirmation, then the dashboard refreshes via `refreshUser()` and navigates back — no `window.location.reload()` race condition.
 
 **Nearest Hospital Discovery (GeoJSON 2dsphere):**
 - Backend: `GET /api/hospitals/nearby?lat=&lon=&radiusKm=` returns verified hospitals sorted by distance.

@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Search, ArrowLeft, Send, Clock } from 'lucide-react';
+import { Building2, ArrowLeft, Send, Clock } from 'lucide-react';
 import { doctorAPI } from '../api.js';
+import { useAuth } from '../context/AuthContext.jsx';
 
 export default function DoctorHospitalSearch() {
   const navigate = useNavigate();
+  const { refreshUser } = useAuth();
   const [hospitals, setHospitals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(null);
+  const [applied, setApplied] = useState(null); // hospitalId of successfully applied hospital
 
   useEffect(() => {
     doctorAPI.listVerifiedHospitals()
@@ -21,8 +24,10 @@ export default function DoctorHospitalSearch() {
     setSubmitting(hospitalId);
     try {
       await doctorAPI.submitVerificationRequest(hospitalId);
-      // Refresh to reflect new state
-      window.location.reload();
+      setApplied(hospitalId);
+      // Refresh auth state so the doctor dashboard reflects the pending request
+      await refreshUser();
+      navigate('/dashboard/doctor', { replace: true });
     } catch (err) {
       setError(err.message || 'Failed to submit request');
       setSubmitting(null);
@@ -54,30 +59,48 @@ export default function DoctorHospitalSearch() {
         </div>
       )}
 
+      {applied && (
+        <div className="p-3 rounded-lg bg-prana-50 border border-prana-100 text-sm text-prana-700 mb-4">
+          Verification request submitted successfully. You will be notified once the hospital reviews your application.
+        </div>
+      )}
+
       <div className="space-y-4">
-        {hospitals.map((h) => (
-          <div key={h.hospitalId} className="card p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-slate-900">{h.hospitalName}</h3>
-                <p className="text-sm text-slate-600">{h.ceaRegistrationNumber}</p>
-                <p className="text-xs text-slate-500">
-                  {h.location?.city}, {h.location?.state}
-                </p>
+        {hospitals.map((h) => {
+          const isSubmitting = submitting === h.hospitalId;
+          const isApplied = applied === h.hospitalId;
+          return (
+            <div key={h.hospitalId} className="card p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-slate-900">{h.hospitalName}</h3>
+                  <p className="text-sm text-slate-600">{h.ceaRegistrationNumber}</p>
+                  <p className="text-xs text-slate-500">
+                    {h.location?.city}, {h.location?.state}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleApply(h.hospitalId, h.hospitalName)}
+                  disabled={isSubmitting || isApplied}
+                  className="btn-primary text-sm py-1.5 px-4"
+                >
+                  {isApplied ? (
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-prana-700 font-medium">Applied</span>
+                    </span>
+                  ) : isSubmitting ? (
+                    'Submitting…'
+                  ) : (
+                    <><Send className="w-3.5 h-3.5 mr-1.5" /> Apply</>
+                  )}
+                </button>
               </div>
-              <button
-                onClick={() => handleApply(h.hospitalId, h.hospitalName)}
-                disabled={submitting === h.hospitalId}
-                className="btn-primary text-sm py-1.5 px-4"
-              >
-                {submitting === h.hospitalId ? 'Submitting…' : <><Send className="w-3.5 h-3.5 mr-1.5" /> Apply</>}
-              </button>
+              <p className="mt-2 text-xs text-slate-400">
+                Hospital ID: {h.hospitalId} • Verified by PRANA
+              </p>
             </div>
-            <p className="mt-2 text-xs text-slate-400">
-              Hospital ID: {h.hospitalId} • Verified by PRANA
-            </p>
-          </div>
-        ))}
+          );
+        })}
 
         {hospitals.length === 0 && (
           <div className="p-8 text-center text-slate-500">

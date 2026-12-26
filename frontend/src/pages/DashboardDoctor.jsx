@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight } from 'lucide-react';
+import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { authAPI } from '../api.js';
 
 const statusColor = {
   pending: 'bg-yellow-50 text-yellow-700 border-yellow-100',
@@ -9,7 +11,8 @@ const statusColor = {
 };
 
 export default function DashboardDoctor() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
 
   if (!user) return null;
 
@@ -18,14 +21,45 @@ export default function DashboardDoctor() {
   const idMissing = !user.docId;
   const hasHospital = !!user.hospitalId;
   const isApproved = status === 'verified' && hasHospital;
+  const isPending = status === 'pending' && hasHospital;
+
+  // Re-fetch auth state on mount and when window regains focus
+  useEffect(() => {
+    let mounted = true;
+    const handleFocus = () => {
+      if (mounted) refreshUser();
+    };
+    window.addEventListener('focus', handleFocus);
+    refreshUser();
+    return () => {
+      mounted = false;
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [refreshUser]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refreshUser();
+    setRefreshing(false);
+  };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900">Doctor Portal</h2>
-        <p className="text-slate-600 mt-1">
-          Welcome back, {user.name || 'Doctor'}. Manage your profile and verification status.
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Doctor Portal</h2>
+          <p className="text-slate-600 mt-1">
+            Welcome back, {user.name || 'Doctor'}. Manage your profile and verification status.
+          </p>
+        </div>
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="btn-outline text-sm py-1.5 px-3"
+          title="Refresh profile"
+        >
+          {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
+        </button>
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">
@@ -67,25 +101,38 @@ export default function DashboardDoctor() {
         </div>
       </div>
 
-      {!isApproved && (
+      {/* Pending request — show hospital name and hide Browse Hospitals */}
+      {isPending && (
         <div className="card bg-yellow-50 border border-yellow-100">
           <div className="flex items-start gap-3">
-            <Building2 className="w-5 h-5 text-yellow-700 mt-0.5" />
+            <Clock className="w-5 h-5 text-yellow-700 mt-0.5" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Hospital Membership</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Verification Pending</h3>
               <p className="text-sm text-slate-600 mt-1">
-                {status === 'pending' && hasHospital
-                  ? 'Your verification request is pending hospital approval.'
-                  : status === 'rejected'
-                    ? 'Your previous application was rejected. You may apply to another verified hospital.'
-                    : 'You are not affiliated with any hospital. Apply to a PRANA-verified hospital below.'}
+                Your verification request to hospital <span className="font-medium">{user.hospitalId}</span> is pending approval.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {!isApproved && (
+      {/* Rejected — show message and allow re-apply */}
+      {status === 'rejected' && !hasHospital && (
+        <div className="card bg-red-50 border border-red-100">
+          <div className="flex items-start gap-3">
+            <Building2 className="w-5 h-5 text-red-700 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Application Rejected</h3>
+              <p className="text-sm text-slate-600 mt-1">
+                Your previous hospital verification request was rejected. You may apply to another PRANA-verified hospital below.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Unaffiliated and not rejected — show Browse Hospitals */}
+      {!hasHospital && status !== 'rejected' && (
         <div className="card">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
@@ -105,12 +152,13 @@ export default function DashboardDoctor() {
         </div>
       )}
 
+      {/* Approved — show affiliation and hide Browse Hospitals */}
       {isApproved && (
         <div className="card bg-prana-50 border border-prana-100">
           <div className="flex items-start gap-3">
             <Building2 className="w-5 h-5 text-prana-700 mt-0.5" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Hospital Affiliation</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Hospital Affiliation — Verified</h3>
               <p className="text-sm text-slate-600 mt-1">
                 You are verified at hospital <span className="font-medium">{user.hospitalId}</span>.
                 Application controls are hidden. Contact your hospital to revoke access if you

@@ -45,6 +45,20 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  /**
+   * Fetch the latest session user from the backend and update state in place.
+   * Preserves all fields (patientId, docId, hospitalId, verificationStatus, etc.).
+   */
+  const refreshUser = async () => {
+    try {
+      const { user: fetchedUser } = await authAPI.me();
+      setUser(normalizeUser(fetchedUser.role || user?.role, fetchedUser));
+    } catch (_) {
+      // Session expired or invalid — clear state
+      setUser(null);
+    }
+  };
+
   useEffect(() => {
     let mounted = true;
     authAPI.me()
@@ -80,6 +94,7 @@ export function AuthProvider({ children }) {
     loading,
     setCurrentUser,
     clearUser,
+    refreshUser,
     logout: handleLogout,
     isAuthenticated: !!user && ROLES.includes(user.role),
   };
