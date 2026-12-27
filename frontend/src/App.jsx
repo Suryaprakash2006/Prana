@@ -192,16 +192,6 @@ export default function App() {
             </Layout>
           </ProtectedRoute>
         } />
-        <Route path="/dashboard/doctor/records" element={
-          <ProtectedRoute allowedRoles={['doctor']}>
-            <Layout>
-              <ErrorBoundary>
-                <DoctorRecords />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-
         {/* Stage 3: Hospital portals */}
         <Route path="/dashboard/hospital/appointments" element={
           <ProtectedRoute allowedRoles={['hospital']}>
