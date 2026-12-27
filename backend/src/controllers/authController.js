@@ -19,7 +19,28 @@ function sessionUser(role, user) {
       id,
       name: user.hospitalName || user.name,
       email: user.contact?.email || user.email,
-      hospitalId: user.hospitalId
+      hospitalId: user.hospitalId,
+      verificationStatus: user.verificationStatus
+    };
+  }
+  if (role === 'doctor') {
+    return {
+      role,
+      id,
+      docId: user.docId || id,
+      hospitalId: user.hospitalId || null,
+      verificationStatus: user.verificationStatus || 'pending',
+      name: user.name,
+      email: user.email
+    };
+  }
+  if (role === 'patient') {
+    return {
+      role,
+      id,
+      patientId: user.patientId || id,
+      name: user.name,
+      email: user.email
     };
   }
   return {

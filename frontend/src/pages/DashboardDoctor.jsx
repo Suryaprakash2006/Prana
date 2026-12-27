@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, Calendar, FileText, UserPlus } from 'lucide-react';
+import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, UserPlus, FileText } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const statusColor = {
@@ -18,6 +18,13 @@ export default function DashboardDoctor() {
   const idMissing = !user.docId;
   const hasHospital = !!user.hospitalId;
   const isApproved = status === 'verified' && hasHospital;
+
+  const membershipText =
+    status === 'pending' && hasHospital
+      ? 'Your verification request is pending hospital approval.'
+      : status === 'rejected'
+        ? 'Your previous application was rejected. You may apply to another verified hospital.'
+        : 'You are not affiliated with any hospital. Apply to a PRANA-verified hospital below.';
 
   return (
     <div className="space-y-6">
@@ -72,20 +79,14 @@ export default function DashboardDoctor() {
           <div className="flex items-start gap-3">
             <Building2 className="w-5 h-5 text-yellow-700 mt-0.5" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Hospital Membership</h3>
-              <p className="text-sm text-slate-600 mt-1">
-                {status === 'pending' && hasHospital
-                  ? 'Your verification request is pending hospital approval.'
-                  : status === 'rejected'
-                    ? 'Your previous application was rejected. You may apply to another verified hospital.'
-                    : 'You are not affiliated with any hospital. Apply to a PRANA-verified hospital below.'}
-              </p>
+              <h4 className="font-bold text-slate-900 text-sm">Hospital Membership</h4>
+              <p className="text-sm text-slate-600 mt-1">{membershipText}</p>
             </div>
           </div>
         </div>
       )}
 
-      {!isApproved && (
+      {!isApproved && !hasHospital && status !== 'rejected' && (
         <div className="card">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
@@ -106,109 +107,59 @@ export default function DashboardDoctor() {
       )}
 
       {isApproved && (
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="card">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                <Calendar className="w-5 h-5" />
+        <>
+          <div className="card bg-prana-50 border border-prana-100">
+            <div className="flex items-start gap-3">
+              <Building2 className="w-5 h-5 text-prana-700 mt-0.5" />
+              <div>
+                <h4 className="font-bold text-slate-900 text-sm">Hospital Affiliation — Verified</h4>
+                <p className="text-sm text-slate-600 mt-1">
+                  You are verified at hospital <span className="font-medium">{user.hospitalId}</span>.
+                  Application controls are hidden. Contact your hospital to revoke access if you
+                  wish to apply elsewhere.
+                </p>
               </div>
-              <h3 className="font-bold text-slate-900">Appointment Queue</h3>
             </div>
-            <p className="text-sm text-slate-600 mb-3">
-              View and manage today's/upcoming appointments.
-            </p>
-            <Link
-              to="/dashboard/doctor/appointments"
-              className="btn-primary w-full py-2.5 text-center"
-            >
-              View Queue
-            </Link>
           </div>
 
-          <div className="card">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                <FileText className="w-5 h-5" />
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="card">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-lg bg-prana-50 flex items-center justify-center text-prana-700">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <h3 className="font-bold text-slate-900">New Patient</h3>
               </div>
-              <h3 className="font-bold text-slate-900">Clinical Records</h3>
-            </div>
-            <p className="text-sm text-slate-600 mb-3">
-              Create and view clinical records for consented patients.
-            </p>
-            <Link
-              to="/dashboard/doctor/records"
-              className="btn-primary w-full py-2.5 text-center"
-            >
-              Manage Records
-            </Link>
-          </div>
-        </div>
-      )}
-      <div className="grid md:grid-cols-2 gap-4 mt-6">
-          <div className="card">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                <UserPlus className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-slate-900">New Patient</h3>
-            </div>
-            <p className="text-sm text-slate-600 mb-3">
-              Scan QR or enter patient ID to request consent and create records.
-            </p>
-            <Link
-              to="/dashboard/doctor/new-patient"
-              className="btn-primary w-full py-2.5 text-center"
-            >
-              New Patient <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-            </Link>
-          </div>
-
-          <div className="card">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                <FileText className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-slate-900">Previous Patients</h3>
-            </div>
-            <p className="text-sm text-slate-600 mb-3">
-              View patients you have consent with and their records.
-            </p>
-            <Link
-              to="/dashboard/doctor/previous-patients"
-              className="btn-primary w-full py-2.5 text-center"
-            >
-              View Patients <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-            </Link>
-          </div>
-        </div>
-
-        <div className="card bg-prana-50 border border-prana-100">
-          <div className="flex items-start gap-3">
-            <Building2 className="w-5 h-5 text-prana-700 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Hospital Affiliation — Verified</h3>
-              <p className="text-sm text-slate-600 mt-1">
-                You are verified at hospital <span className="font-medium">{user.hospitalId}</span>.
-                Application controls are hidden. Contact your hospital to revoke access if you
-                wish to apply elsewhere.
+              <p className="text-sm text-slate-600 mb-4">
+                Scan QR or enter patient ID to request consent and create records.
               </p>
+              <Link
+                to="/dashboard/doctor/new-patient"
+                className="btn-primary w-full py-2.5 text-center"
+              >
+                Start Consent <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              </Link>
             </div>
-          </div>
-        </div>
 
-      {!isApproved && !hasHospital && status !== 'rejected' && (
-        <div className="card bg-yellow-50 border border-yellow-100">
-          <div className="flex items-start gap-3">
-            <Building2 className="w-5 h-5 text-yellow-700 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Not Affiliated</h3>
-              <p className="text-sm text-slate-600 mt-1">
-                You are not affiliated with any hospital. Clinical records and appointment
-                management require hospital affiliation.
+            <div className="card">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <h3 className="font-bold text-slate-900">Previous Patients</h3>
+              </div>
+              <p className="text-sm text-slate-600 mb-4">
+                View patients you have consent with and their records.
               </p>
+              <Link
+                to="/dashboard/doctor/previous-patients"
+                className="btn-outline w-full py-2.5 text-center"
+              >
+                View Patients <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              </Link>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       <div className="card">

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Shield, UserPlus, Building2, Stethoscope, Clock, ArrowLeft, RefreshCw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Shield, UserPlus, ArrowLeft, Clock } from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -22,29 +22,45 @@ export default function DoctorNewPatient() {
     reportSummary: '',
     reportUploads: ''
   });
-  const [consentStatus, setConsentStatus] = useState(null);
+  const [consentStatus, setConsentStatus] = useState(null); // 'pending' | 'approved' | null
 
   const isExpired = (c) => c.expiresAt && new Date(c.expiresAt) <= new Date();
 
-  useEffect(() => {
-    if ((consentStatus === 'granted' || consentStatus === 'existing') && patientId) {
-      loadRecords();
-    }
-  }, [consentStatus, patientId]);
-
-  const loadRecords = async () => {
+  const refreshConsentAndRecords = async (pid = patientId) => {
+    if (!pid) return;
     try {
-      const { records: allRecords } = await recordsAPI.list();
-      setRecords(allRecords.filter((r) => r.patientId === patientId));
-    } catch (err) {
-      // Silently fail - records may not exist yet
+      const { consents } = await consentsAPI.list();
+      const matching = consents.filter(
+        (c) => c.patientId === pid && c.doctorId === user?.docId
+      );
+      const active = matching.find((c) => c.status === 'approved' && !isExpired(c));
+      if (active) {
+        setConsentStatus('approved');
+        const { records: allRecords } = await recordsAPI.list();
+        setRecords(allRecords.filter((r) => r.patientId === pid));
+        return;
+      }
+      const pending = matching.find((c) => c.status === 'pending');
+      if (pending) {
+        setConsentStatus('pending');
+        setRecords([]);
+      }
+    } catch (_) {
+      // Ignore transient check errors
     }
   };
+
+  useEffect(() => {
+    if (consentStatus === 'approved' && patientId) {
+      refreshConsentAndRecords(patientId);
+    }
+  }, [consentStatus, patientId]);
 
   const handleQRSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess(null);
     try {
       const payload = JSON.parse(qrPayload);
       if (!payload.patientId) {
@@ -64,6 +80,7 @@ export default function DoctorNewPatient() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess(null);
     try {
       await requestConsent(patientId, 'patient_id');
     } catch (err) {
@@ -75,40 +92,43 @@ export default function DoctorNewPatient() {
 
   const requestConsent = async (pid, method) => {
     const res = await consentsAPI.request({ patientId: pid, method });
-    setConsentStatus('granted');
-    setSuccess('Consent requested for patient ' + pid + '. Waiting for patient approval.');
+    const status = res?.consent?.status === 'approved' ? 'approved' : 'pending';
+    setConsentStatus(status);
+    setSuccess(
+      status === 'approved'
+        ? `Consent active for patient ${pid}.`
+        : `Consent requested for patient ${pid}. Waiting for patient approval.`
+    );
+    if (status === 'approved') {
+      await refreshConsentAndRecords(pid);
+    }
   };
 
-  const checkExistingConsent = async () => {
-    try {
-      const { consents } = await consentsAPI.list();
-      const active = consents.find(
-        (c) => c.patientId === patientId && c.doctorId === user.docId && c.status === 'approved' && !isExpired(c)
-      );
-      if (active) {
-        setConsentStatus('existing');
-        setPatientId(patientId);
-      }
-    } catch (err) {
-      // Ignore
-    }
+  const normalizeUploads = (value) => {
+    if (Array.isArray(value)) return value;
+    if (!value) return [];
+    return value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
   };
 
   const handleRecordSave = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
     try {
       await recordsAPI.create({
-        patientId: patientId,
+        patientId,
         diagnosis: draft.diagnosis,
         problems: draft.problems,
         medications: draft.medications,
         testsPerformed: draft.testsPerformed,
         reportSummary: draft.reportSummary,
-        reportUploads: draft.reportUploads,
+        reportUploads: normalizeUploads(draft.reportUploads),
         isDraft: false
       });
-      await loadRecords();
+      await refreshConsentAndRecords(patientId);
       setDraft({
         diagnosis: '',
         problems: '',
@@ -128,17 +148,19 @@ export default function DoctorNewPatient() {
   const handleDraftSave = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
     try {
       await recordsAPI.create({
-        patientId: patientId,
+        patientId,
         diagnosis: draft.diagnosis,
         problems: draft.problems,
         medications: draft.medications,
         testsPerformed: draft.testsPerformed,
         reportSummary: draft.reportSummary,
-        reportUploads: draft.reportUploads,
+        reportUploads: normalizeUploads(draft.reportUploads),
         isDraft: true
       });
+      await refreshConsentAndRecords(patientId);
       setSuccess('Draft saved!');
     } catch (err) {
       setError(err.message || 'Failed to save draft');
@@ -243,176 +265,175 @@ export default function DoctorNewPatient() {
         </div>
       )}
 
-      {consentStatus === 'granted' && (
-        <div className="card bg-prana-50 border border-prana-100">
+      {consentStatus === 'pending' && (
+        <div className="card bg-yellow-50 border border-yellow-100">
           <div className="flex items-start gap-3">
-            <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
+            <Clock className="w-5 h-5 text-yellow-700 mt-0.5" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Consent Granted</h3>
+              <h3 className="font-bold text-slate-900 text-sm">Pending Patient Approval</h3>
               <p className="text-sm text-slate-600 mt-1">
-                You now have 24-hour access to patient {patientId}'s records.
+                Consent request sent to patient {patientId}. Records and visit entry stay locked until approved.
               </p>
             </div>
           </div>
           <div className="mt-4 flex gap-2">
+            <button
+              onClick={() => refreshConsentAndRecords(patientId)}
+              className="btn-primary text-sm py-1.5 px-3"
+            >
+              Check Approval Status
+            </button>
             <button
               onClick={() => {
                 setConsentStatus(null);
                 setPatientId('');
                 setRecords([]);
                 setSuccess(null);
+                setError('');
               }}
               className="btn-outline text-sm py-1.5 px-3"
             >
               Start Over
             </button>
-            <button
-              onClick={() => navigate('/dashboard/doctor/records')}
-              className="btn-primary text-sm py-1.5 px-3"
-            >
-              View Records
-            </button>
           </div>
         </div>
       )}
 
-      {consentStatus === 'existing' && (
-        <div className="card bg-prana-50 border border-prana-100">
-          <div className="flex items-start gap-3">
-            <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Existing Consent</h3>
-              <p className="text-sm text-slate-600 mt-1">
-                You already have active consent for patient {patientId}.
-              </p>
+      {consentStatus === 'approved' && (
+        <>
+          <div className="card bg-prana-50 border border-prana-100">
+            <div className="flex items-start gap-3">
+              <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Consent Approved</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  You have 24-hour access to patient {patientId}'s records.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => {
+                  setConsentStatus(null);
+                  setPatientId('');
+                  setRecords([]);
+                  setSuccess(null);
+                  setError('');
+                }}
+                className="btn-outline text-sm py-1.5 px-3"
+              >
+                Start Over
+              </button>
+              <button
+                onClick={() => navigate('/dashboard/doctor/previous-patients')}
+                className="btn-primary text-sm py-1.5 px-3"
+              >
+                View Previous Patients
+              </button>
             </div>
           </div>
-        </div>
-      )}
 
-      {(consentStatus === 'granted' || consentStatus === 'existing') && (
-        <div className="card">
-          <h3 className="font-bold text-slate-900 mb-3">Patient Records</h3>
-          {records.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-4">
-              No records found for this patient.
-            </p>
-          ) : (
-            records.map((r) => (
-              <div key={r._id} className="card p-4 border-l-4 border-l-slate-400 mb-3">
-                <div className="flex items-start justify-between mb-2">
-                  <div>
-                    <h4 className="font-bold text-slate-900">{r.diagnosis || 'Untitled Record'}</h4>
-                    <p className="text-xs text-slate-500">
-                      {new Date(r.visitDate || r.createdAt).toLocaleDateString()}
-                    </p>
+          <div className="card">
+            <h3 className="font-bold text-slate-900 mb-3">Patient Records</h3>
+            {records.length === 0 ? (
+              <p className="text-sm text-slate-500 text-center py-4">
+                No records found for this patient.
+              </p>
+            ) : (
+              records.map((r) => (
+                <div key={r._id} className="card p-4 border-l-4 border-l-slate-400 mb-3">
+                  <div className="flex items-start justify-between mb-2">
+                    <div>
+                      <h4 className="font-bold text-slate-900">{r.diagnosis || 'Untitled Record'}</h4>
+                      <p className="text-xs text-slate-500">
+                        {new Date(r.visitDate || r.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-1 text-sm text-slate-600">
+                    {r.problems && <p className="whitespace-pre-wrap">{r.problems}</p>}
+                    {r.medications && <p className="whitespace-pre-wrap">{r.medications}</p>}
+                    {r.testsPerformed && <p className="whitespace-pre-wrap">{r.testsPerformed}</p>}
+                    {r.reportSummary && <p className="whitespace-pre-wrap">{r.reportSummary}</p>}
                   </div>
                 </div>
-                <div className="space-y-1 text-sm text-slate-600">
-                  {r.problems && (
-                    <p className="flex items-center gap-1.5">
-                      <span className="text-slate-400">⚠️</span>
-                      <span className="whitespace-pre-wrap">{r.problems}</span>
-                    </p>
-                  )}
-                  {r.medications && (
-                    <p className="flex items-start gap-1.5">
-                      <span className="text-slate-400">💊</span>
-                      <span className="whitespace-pre-wrap">{r.medications}</span>
-                    </p>
-                  )}
-                  {r.testsPerformed && (
-                    <p className="flex items-start gap-1.5">
-                      <span className="text-slate-400">🧪</span>
-                      <span className="whitespace-pre-wrap">{r.testsPerformed}</span>
-                    </p>
-                  )}
-                  {r.reportSummary && (
-                    <p className="flex items-start gap-1.5">
-                      <span className="text-slate-400">📋</span>
-                      <span className="whitespace-pre-wrap">{r.reportSummary}</span>
-                    </p>
-                  )}
+              ))
+            )}
+
+            <div className="mt-4 pt-4 border-t border-slate-200">
+              <h4 className="font-bold text-slate-900 mb-3">Create New Visit Record</h4>
+              <form onSubmit={handleRecordSave} className="space-y-3">
+                <div>
+                  <label className="label">Diagnosis *</label>
+                  <input
+                    id="recordDiagnosis"
+                    className="input"
+                    value={draft.diagnosis}
+                    onChange={(e) => setDraft({ ...draft, diagnosis: e.target.value })}
+                    placeholder="e.g. Hypertension"
+                  />
                 </div>
-              </div>
-            ))
-          )}
-          <div className="mt-4 pt-4 border-t border-slate-200">
-            <h4 className="font-bold text-slate-900 mb-3">Create New Visit Record</h4>
-            <form onSubmit={handleRecordSave} className="space-y-3">
-              <div>
-                <label className="label">Diagnosis *</label>
-                <input
-                  id="recordDiagnosis"
-                  className="input"
-                  value={draft.diagnosis}
-                  onChange={(e) => setDraft({ ...draft, diagnosis: e.target.value })}
-                  placeholder="e.g. Hypertension"
-                />
-              </div>
-              <div>
-                <label className="label">Problems</label>
-                <textarea
-                  id="recordProblems"
-                  className="input h-24"
-                  value={draft.problems}
-                  onChange={(e) => setDraft({ ...draft, problems: e.target.value })}
-                  placeholder="Enter clinical problems..."
-                />
-              </div>
-              <div>
-                <label className="label">Medications</label>
-                <input
-                  id="recordMedications"
-                  className="input"
-                  value={draft.medications}
-                  onChange={(e) => setDraft({ ...draft, medications: e.target.value })}
-                  placeholder="e.g. Amlodipine 5mg once daily"
-                />
-              </div>
-              <div>
-                <label className="label">Tests Performed</label>
-                <input
-                  id="recordTests"
-                  className="input"
-                  value={draft.testsPerformed}
-                  onChange={(e) => setDraft({ ...draft, testsPerformed: e.target.value })}
-                  placeholder="e.g. Blood pressure measurement, ECG"
-                />
-              </div>
-              <div>
-                <label className="label">Report Summary</label>
-                <textarea
-                  id="recordSummary"
-                  className="input h-24"
-                  value={draft.reportSummary}
-                  onChange={(e) => setDraft({ ...draft, reportSummary: e.target.value })}
-                  placeholder="Enter report summary..."
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  disabled={loading || !draft.diagnosis}
-                  className="flex-1 btn-primary py-2.5"
-                >
-                  {loading ? 'Saving…' : 'Save Record'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDraftSave}
-                  disabled={loading || !draft.diagnosis}
-                  className="flex-1 btn-outline text-sm py-2.5"
-                >
-                  Save Draft
-                </button>
-              </div>
-              <p className="text-xs text-slate-500 mt-2">
-                Drafts are saved automatically so you can resume if you exit early.
-              </p>
-            </form>
+                <div>
+                  <label className="label">Problems</label>
+                  <textarea
+                    id="recordProblems"
+                    className="input h-24"
+                    value={draft.problems}
+                    onChange={(e) => setDraft({ ...draft, problems: e.target.value })}
+                    placeholder="Enter clinical problems..."
+                  />
+                </div>
+                <div>
+                  <label className="label">Medications</label>
+                  <input
+                    id="recordMedications"
+                    className="input"
+                    value={draft.medications}
+                    onChange={(e) => setDraft({ ...draft, medications: e.target.value })}
+                    placeholder="e.g. Amlodipine 5mg once daily"
+                  />
+                </div>
+                <div>
+                  <label className="label">Tests Performed</label>
+                  <input
+                    id="recordTests"
+                    className="input"
+                    value={draft.testsPerformed}
+                    onChange={(e) => setDraft({ ...draft, testsPerformed: e.target.value })}
+                    placeholder="e.g. Blood pressure measurement, ECG"
+                  />
+                </div>
+                <div>
+                  <label className="label">Report Summary</label>
+                  <textarea
+                    id="recordSummary"
+                    className="input h-24"
+                    value={draft.reportSummary}
+                    onChange={(e) => setDraft({ ...draft, reportSummary: e.target.value })}
+                    placeholder="Enter report summary..."
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={loading || !draft.diagnosis}
+                    className="flex-1 btn-primary py-2.5"
+                  >
+                    {loading ? 'Saving…' : 'Save Record'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDraftSave}
+                    disabled={loading || !draft.diagnosis}
+                    className="flex-1 btn-outline text-sm py-2.5"
+                  >
+                    Save Draft
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

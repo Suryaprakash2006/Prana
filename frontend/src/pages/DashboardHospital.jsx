@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Building2, Mail, MapPin, Clock, UserPlus, User, Calendar, Shield } from 'lucide-react';
+import { Building2, Mail, MapPin, Clock, UserPlus, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const statusColor = {
@@ -118,42 +118,6 @@ export default function DashboardHospital() {
               className="btn-primary w-full py-2.5 text-center"
             >
               View Doctors
-            </Link>
-          </div>
-
-          <div className="card">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-slate-900">Appointment Oversight</h3>
-            </div>
-            <p className="text-sm text-slate-600 mb-3">
-              View all appointments at this hospital.
-            </p>
-            <Link
-              to="/dashboard/hospital/appointments"
-              className="btn-primary w-full py-2.5 text-center"
-            >
-              View Appointments
-            </Link>
-          </div>
-
-          <div className="card">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
-                <Shield className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold text-slate-900">Patient Consents</h3>
-            </div>
-            <p className="text-sm text-slate-600 mb-3">
-              Patients who have granted this hospital access to their records.
-            </p>
-            <Link
-              to="/dashboard/hospital/consents"
-              className="btn-primary w-full py-2.5 text-center"
-            >
-              View Consents
             </Link>
           </div>
         </div>

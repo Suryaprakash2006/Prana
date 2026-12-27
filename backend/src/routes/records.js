@@ -2,40 +2,19 @@ import express from 'express';
 import MedicalRecord from '../models/MedicalRecord.js';
 import AccessConsent from '../models/AccessConsent.js';
 import AccessAuditLog from '../models/AccessAuditLog.js';
-import Patient from '../models/Patient.js';
-import Doctor from '../models/Doctor.js';
-import Hospital from '../models/Hospital.js';
 import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
 
-/**
- * Helper: check if a consent is active (approved and not expired/revoked).
- */
-function isActiveConsent(c) {
-  if (c.status !== 'approved') return false;
-  if (c.revokedAt) return false;
-  if (c.expiresAt && new Date(c.expiresAt) <= new Date()) return false;
-  return true;
-}
-
-/**
- * GET /api/records
- * - patient: returns all records where patientId matches (their own records)
- * - doctor: returns records where they have active consent from the patient
- *   AND the record's doctorId matches (their own records) OR they have consent
- * - hospital: returns records where hospitalId matches AND hospital has active consent
- */
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {
-    const { role, id } = req.session.user;
+    const { role, id } = req.session.user || {};
     const now = new Date();
 
     let query = {};
     if (role === 'patient') {
       query = { patientId: id };
     } else if (role === 'doctor') {
-      // Doctor can see records where they have active consent from the patient
       const activeConsents = await AccessConsent.find({
         doctorId: id,
         status: 'approved',
@@ -60,7 +39,7 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
     await AccessAuditLog.create({
       action: 'record:read',
       actorId: id,
-      actorRole: role,
+      actorType: role,
       targetType: 'record',
       details: `${role} ${id} read ${records.length} record(s)`
     });
@@ -71,13 +50,9 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
   }
 });
 
-/**
- * GET /api/records/:id
- * Read a specific record. Requires active consent.
- */
 router.get('/:id', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {
-    const { role, id } = req.session.user;
+    const { role, id } = req.session.user || {};
     const { id: recordId } = req.params;
     const now = new Date();
 
@@ -86,7 +61,6 @@ router.get('/:id', roleGuard('patient', 'doctor', 'hospital'), async (req, res) 
       return res.status(404).json({ error: 'Record not found' });
     }
 
-    // Authorization check
     let authorized = false;
     if (role === 'patient') {
       authorized = record.patientId === id;
@@ -117,7 +91,7 @@ router.get('/:id', roleGuard('patient', 'doctor', 'hospital'), async (req, res) 
     await AccessAuditLog.create({
       action: 'record:view',
       actorId: id,
-      actorRole: role,
+      actorType: role,
       targetType: 'record',
       targetId: recordId,
       details: `${role} ${id} viewed record ${recordId}`
@@ -129,12 +103,6 @@ router.get('/:id', roleGuard('patient', 'doctor', 'hospital'), async (req, res) 
   }
 });
 
-/**
- * POST /api/records
- * Doctor only. Creates a clinical record for a consented patient.
- * Requires doctor to be verified + affiliated with a hospital + active consent from patient.
- * Body: { patientId, diagnosis, problems, medications, testsPerformed, reportSummary, reportUploads?, isDraft? }
- */
 router.post('/', roleGuard('doctor'), async (req, res) => {
   try {
     const {
@@ -149,7 +117,7 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
     } = req.body;
 
     const doctor = req.session.user;
-    const docId = doctor.id;
+    const doctorId = doctor.id;
     const hospitalId = doctor.hospitalId;
 
     if (!hospitalId) {
@@ -159,11 +127,10 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
       return res.status(403).json({ error: 'Doctor is not verified; cannot create records' });
     }
 
-    // Check active consent from patient
     const now = new Date();
     const consent = await AccessConsent.findOne({
       patientId,
-      doctorId: docId,
+      doctorId,
       status: 'approved',
       revokedAt: null,
       $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
@@ -174,7 +141,7 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
 
     const record = await MedicalRecord.create({
       patientId,
-      docId,
+      doctorId,
       hospitalId,
       diagnosis,
       problems,
@@ -188,11 +155,11 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
 
     await AccessAuditLog.create({
       action: 'record:create',
-      actorId: docId,
-      actorRole: 'doctor',
+      actorId: doctorId,
+      actorType: 'doctor',
       targetType: 'record',
       targetId: record._id.toString(),
-      details: `Doctor ${docId} created ${isDraft ? 'draft ' : ''}record for patient ${patientId}`
+      details: `Doctor ${doctorId} created ${isDraft ? 'draft ' : ''}record for patient ${patientId}`
     });
 
     return res.status(201).json({ record });
@@ -201,12 +168,6 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
   }
 });
 
-/**
- * PATCH /api/records/:id
- * Doctor only. Updates a record they created. Requires active consent.
- * Supports draft save (isDraft=true) for partial recovery.
- * Body: { diagnosis?, problems?, medications?, testsPerformed?, reportSummary?, reportUploads?, isDraft? }
- */
 router.patch('/:id', roleGuard('doctor'), async (req, res) => {
   try {
     const { id } = req.params;
@@ -221,7 +182,7 @@ router.patch('/:id', roleGuard('doctor'), async (req, res) => {
     } = req.body;
 
     const doctor = req.session.user;
-    const docId = doctor.id;
+    const doctorId = doctor.id;
     const now = new Date();
 
     const record = await MedicalRecord.findById(id);
@@ -229,14 +190,13 @@ router.patch('/:id', roleGuard('doctor'), async (req, res) => {
       return res.status(404).json({ error: 'Record not found' });
     }
 
-    // Authorization: doctor must be the creator AND have active consent
-    if (record.docId !== docId) {
+    if (record.doctorId !== doctorId) {
       return res.status(403).json({ error: 'Doctor is not the creator of this record' });
     }
 
     const consent = await AccessConsent.findOne({
       patientId: record.patientId,
-      doctorId: docId,
+      doctorId,
       status: 'approved',
       revokedAt: null,
       $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
@@ -263,11 +223,11 @@ router.patch('/:id', roleGuard('doctor'), async (req, res) => {
 
     await AccessAuditLog.create({
       action: 'record:edit',
-      actorId: docId,
-      actorRole: 'doctor',
+      actorId: doctorId,
+      actorType: 'doctor',
       targetType: 'record',
       targetId: id,
-      details: `Doctor ${docId} ${isDraft ? 'saved draft ' : ''}edited record ${id}`
+      details: `Doctor ${doctorId} ${isDraft ? 'saved draft ' : ''}edited record ${id}`
     });
 
     return res.json({ record: updated });

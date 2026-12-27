@@ -8,9 +8,6 @@ import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
 
-/**
- * Helper: check if a consent is active (approved and not expired/revoked).
- */
 function isActiveConsent(c) {
   if (c.status !== 'approved') return false;
   if (c.revokedAt) return false;
@@ -18,12 +15,6 @@ function isActiveConsent(c) {
   return true;
 }
 
-/**
- * GET /api/consents
- * - patient: lists all consents where patientId matches (granted to doctors/hospitals)
- * - doctor: lists approved consents where doctorId matches (consents they hold)
- * - hospital: lists approved consents where hospitalId matches
- */
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {
     const { role, id } = req.session.user || {};
@@ -34,12 +25,11 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
 
     let query = {};
     if (role === 'patient') query = { patientId: id };
-    else if (role === 'doctor') query = { doctorId: id, status: 'approved' };
-    else if (role === 'hospital') query = { hospitalId: id, status: 'approved' };
+    else if (role === 'doctor') query = { doctorId: id, status: { $in: ['approved', 'expired', 'revoked'] } };
+    else if (role === 'hospital') query = { hospitalId: id, status: { $in: ['approved', 'expired', 'revoked'] } };
 
     const consents = await AccessConsent.find(query).sort({ createdAt: -1 });
 
-    // Mark expired consents (lazy expiry check)
     const now = new Date();
     const consentsWithStatus = consents.map((c) => {
       const obj = c.toObject();
@@ -55,7 +45,7 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
     await AccessAuditLog.create({
       action: 'consent:read',
       actorId: id,
-      actorRole: role,
+      actorType: role,
       targetType: 'consent',
       details: `${role} ${id} read ${consentsWithStatus.length} consent(s)`
     });
@@ -66,13 +56,6 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
   }
 });
 
-/**
- * POST /api/consents
- * - patient: grants consent to a doctor or hospital
- *   Body: { granteeType: 'doctor'|'hospital', granteeId, method: 'patient_id' }
- * - doctor: requests consent from a patient via QR or patient_id
- *   Body: { patientId, method: 'qr'|'patient_id' }
- */
 router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
   try {
     const { role, id } = req.session.user || {};
@@ -93,7 +76,6 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
         return res.status(400).json({ error: "granteeType must be 'doctor' or 'hospital'" });
       }
 
-      // Verify the grantee exists
       if (granteeType === 'doctor') {
         const doctor = await Doctor.findOne({ docId: granteeId });
         if (!doctor) {
@@ -106,10 +88,8 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
         }
       }
 
-      // Check for existing active consent to avoid duplicates
       const existing = await AccessConsent.findOne({
         patientId: id,
-        granteeType: granteeType === 'doctor' ? 'doctor' : 'hospital',
         [granteeType === 'doctor' ? 'doctorId' : 'hospitalId']: granteeId,
         status: 'approved'
       });
@@ -121,14 +101,14 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
         patientId: id,
         [granteeType === 'doctor' ? 'doctorId' : 'hospitalId']: granteeId,
         method,
-        status: 'approved', // Patient-granted consents are immediately approved
-        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000) // 24 hours
+        status: 'approved',
+        expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000)
       });
 
       await AccessAuditLog.create({
         action: 'consent:grant',
         actorId: id,
-        actorRole: 'patient',
+        actorType: 'patient',
         targetType: 'consent',
         targetId: consent._id.toString(),
         method,
@@ -156,7 +136,6 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
         return res.status(404).json({ error: 'Patient not found' });
       }
 
-      // Check for existing pending consent
       const existingPending = await AccessConsent.findOne({
         patientId,
         doctorId: id,
@@ -166,7 +145,6 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
         return res.status(409).json({ error: 'Consent request already pending for this patient' });
       }
 
-      // Check for existing active consent
       const existingActive = await AccessConsent.findOne({
         patientId,
         doctorId: id,
@@ -183,13 +161,13 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
         doctorId: id,
         hospitalId: doctor.hospitalId,
         method,
-        status: 'pending' // Awaiting patient approval
+        status: 'pending'
       });
 
       await AccessAuditLog.create({
         action: 'consent:request',
         actorId: id,
-        actorRole: 'doctor',
+        actorType: 'doctor',
         targetType: 'consent',
         targetId: consent._id.toString(),
         method,
@@ -203,10 +181,6 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
   }
 });
 
-/**
- * PATCH /api/consents/:id/approve
- * Patient only. Approves a pending consent request, setting expiresAt = now + 24h.
- */
 router.patch('/:id/approve', roleGuard('patient'), async (req, res) => {
   try {
     const { id } = req.params;
@@ -215,19 +189,25 @@ router.patch('/:id/approve', roleGuard('patient'), async (req, res) => {
     if (!patientId) {
       return res.status(401).json({ error: 'Authentication required' });
     }
+
+    const consent = await AccessConsent.findOne({
+      _id: id,
+      patientId,
+      status: 'pending'
+    });
     if (!consent) {
       return res.status(404).json({ error: 'Pending consent request not found' });
     }
 
     const now = new Date();
     consent.status = 'approved';
-    consent.expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 hours
+    consent.expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     await consent.save();
 
     await AccessAuditLog.create({
       action: 'consent:approve',
       actorId: patientId,
-      actorRole: 'patient',
+      actorType: 'patient',
       targetType: 'consent',
       targetId: id,
       method: consent.method,
@@ -240,10 +220,6 @@ router.patch('/:id/approve', roleGuard('patient'), async (req, res) => {
   }
 });
 
-/**
- * PATCH /api/consents/:id/revoke
- * Patient only. Revokes an approved consent.
- */
 router.patch('/:id/revoke', roleGuard('patient'), async (req, res) => {
   try {
     const { id } = req.params;
@@ -270,7 +246,7 @@ router.patch('/:id/revoke', roleGuard('patient'), async (req, res) => {
     await AccessAuditLog.create({
       action: 'consent:revoke',
       actorId: patientId,
-      actorRole: 'patient',
+      actorType: 'patient',
       targetType: 'consent',
       targetId: id,
       method: consent.method,

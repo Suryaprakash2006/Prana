@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { FileText, Stethoscope, Building2, Shield, RefreshCw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { FileText, Stethoscope, Building2, Shield, RefreshCw, ArrowLeft } from 'lucide-react';
 import { recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -20,7 +20,6 @@ export default function PatientRecords() {
     setLoading(true);
     try {
       const { records } = await recordsAPI.list();
-      // Filter to this patient's records
       setRecords(records.filter((r) => r.patientId === user.patientId));
     } catch (err) {
       setError(err.message || 'Failed to load records');
@@ -88,11 +87,11 @@ export default function PatientRecords() {
             <div className="grid md:grid-cols-2 gap-4 text-sm text-slate-600 mb-3">
               <div className="flex items-center gap-1.5">
                 <Stethoscope className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                <span className="font-medium">Doctor ID:</span> <span>{r.docId}</span>
+                <span className="font-medium">Doctor ID:</span> <span>{r.doctorId || r.docId || '—'}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <Building2 className="w-4 h-4 flex-shrink-0 text-slate-400" />
-                <span className="font-medium">Hospital ID:</span> <span>{r.hospitalId}</span>
+                <span className="font-medium">Hospital ID:</span> <span>{r.hospitalId || '—'}</span>
               </div>
             </div>
 
