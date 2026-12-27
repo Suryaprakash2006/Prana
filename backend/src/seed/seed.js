@@ -5,10 +5,13 @@ import mongoose from 'mongoose';
 import Patient from '../models/Patient.js';
 import Doctor from '../models/Doctor.js';
 import Hospital from '../models/Hospital.js';
+import AccessConsent from '../models/AccessConsent.js';
+import MedicalRecord from '../models/MedicalRecord.js';
+import AccessAuditLog from '../models/AccessAuditLog.js';
 import { hashPassword } from '../utils/password.js';
 
 /**
- * PRANA Stage 2 seeder.
+ * PRANA Stage 3 seeder.
  *
  * IMPORTANT: EVERY seeded account uses the exact password `password@123`.
  * No other password may appear in seed scripts, fixtures, or docs.
@@ -149,6 +152,9 @@ async function run() {
   await Patient.deleteMany({});
   await Doctor.deleteMany({});
   await Hospital.deleteMany({});
+  await AccessConsent.deleteMany({});
+  await MedicalRecord.deleteMany({});
+  await AccessAuditLog.deleteMany({});
 
   const hashed = await hashPassword(SEED_PASSWORD);
 
@@ -162,7 +168,67 @@ async function run() {
     hospitals.map((h) => ({ ...h, passwordHash: hashed }))
   );
 
-  console.log('=== PRANA Stage 2 Seed Complete ===');
+  // Create sample Stage 3 data for verified + affiliated doctor/hospital pairs.
+  // Affiliate Dr. Anita Rao (verified) with City General Hospital (verified).
+  const anita = createdDoctors.find((d) => d.name === 'Dr. Anita Rao');
+  const cityGeneral = createdHospitals.find((h) => h.hospitalName === 'City General Hospital');
+
+  if (anita && cityGeneral) {
+    anita.hospitalId = cityGeneral.hospitalId;
+    anita.verificationStatus = 'verified';
+    await anita.save();
+
+    // Sample medical record for patient Ramesh Sharma with consent
+    const ramesh = createdPatients.find((p) => p.name === 'Ramesh Sharma');
+    const record = await MedicalRecord.create({
+      patientId: ramesh.patientId,
+      docId: anita.docId,
+      hospitalId: cityGeneral.hospitalId,
+      visitDate: new Date(),
+      diagnosis: 'Hypertension',
+      problems: 'Patient reports occasional headaches.',
+      medications: 'Amlodipine 5mg once daily',
+      testsPerformed: 'Blood pressure measurement, ECG',
+      reportSummary: 'Stage 1 hypertension, lifestyle modifications recommended.',
+      reportUploads: [],
+      lastEditedAt: new Date(),
+      isDraft: false
+    });
+
+    // Grant consent: Ramesh -> Dr. Anita Rao (approved, 24h)
+    const now = new Date();
+    await AccessConsent.create({
+      patientId: ramesh.patientId,
+      doctorId: anita.docId,
+      hospitalId: cityGeneral.hospitalId,
+      method: 'patient_id',
+      status: 'approved',
+      expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      revokedAt: null
+    });
+
+    // Audit log entry for the consent grant
+    await AccessAuditLog.create({
+      action: 'consent:grant',
+      actorId: ramesh.patientId,
+      actorRole: 'patient',
+      targetType: 'consent',
+      method: 'patient_id',
+      details: `Patient ${ramesh.patientId} granted Dr. ${anita.docId} access (24h)`
+    });
+
+    // Audit log entry for record creation
+    await AccessAuditLog.create({
+      action: 'record:create',
+      actorId: anita.docId,
+      actorRole: 'doctor',
+      targetType: 'record',
+      targetId: record._id.toString(),
+      details: `Doctor ${anita.docId} created record for patient ${ramesh.patientId}`
+    });
+  }
+
+  console.log('=== PRANA Stage 3 Seed Complete ===');
   console.log(`Seed password (ALL accounts): ${SEED_PASSWORD}`);
   console.log('\nPatients:');
   createdPatients.forEach((p) =>

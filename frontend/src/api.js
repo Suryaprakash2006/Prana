@@ -75,3 +75,33 @@ export const nearbyAPI = {
     return request(`/api/hospitals/nearby?${params.toString()}`);
   }
 };
+
+/** Stage 3: Consents */
+export const consentsAPI = {
+  list: () => request('/api/consents'),
+  grant: (d) => request('/api/consents', { method: 'POST', body: d }),
+  request: (d) => request('/api/consents', { method: 'POST', body: d }), // doctor requests consent
+  approve: (id) => request(`/api/consents/${id}/approve`, { method: 'PATCH' }),
+  revoke: (id) => request(`/api/consents/${id}/revoke`, { method: 'PATCH' })
+};
+
+/** Stage 3: Medical Records */
+export const recordsAPI = {
+  list: () => request('/api/records'),
+  get: (id) => request(`/api/records/${id}`),
+  create: (d) => request('/api/records', { method: 'POST', body: d }),
+  update: (id, d) => request(`/api/records/${id}`, { method: 'PATCH', body: d })
+};
+
+/** Stage 3: Appointments */
+export const appointmentsAPI = {
+  list: () => request('/api/appointments'),
+  create: (d) => request('/api/appointments', { method: 'POST', body: d }),
+  updateStatus: (id, status) =>
+    request(`/api/appointments/${id}/status`, { method: 'PATCH', body: { status } })
+};
+
+/** Stage 3: Audit Logs */
+export const auditAPI = {
+  list: () => request('/api/audit')
+};
