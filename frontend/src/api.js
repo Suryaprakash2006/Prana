@@ -75,24 +75,3 @@ export const nearbyAPI = {
     return request(`/api/hospitals/nearby?${params.toString()}`);
   }
 };
-
-/** Stage 3: Medical Records */
-export const recordsAPI = {
-  list: () => request('/api/records'),
-  create: (d) => request('/api/records', { method: 'POST', body: d })
-};
-
-/** Stage 3: Appointments */
-export const appointmentsAPI = {
-  list: () => request('/api/appointments'),
-  book: (d) => request('/api/appointments', { method: 'POST', body: d }),
-  updateStatus: (id, status) =>
-    request(`/api/appointments/${id}/status`, { method: 'PATCH', body: { status } })
-};
-
-/** Stage 3: Consents */
-export const consentsAPI = {
-  list: () => request('/api/consents'),
-  grant: (d) => request('/api/consents', { method: 'POST', body: d }),
-  revoke: (id) => request(`/api/consents/${id}/revoke`, { method: 'PATCH' })
-};

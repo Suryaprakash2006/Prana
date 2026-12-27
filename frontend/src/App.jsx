@@ -22,14 +22,6 @@ import HospitalDoctorRequests from './pages/HospitalDoctorRequests.jsx';
 import HospitalDoctorsList from './pages/HospitalDoctorsList.jsx';
 import DoctorHospitalSearch from './pages/DoctorHospitalSearch.jsx';
 import NearbyHospitals from './pages/NearbyHospitals.jsx';
-// Stage 3 pages
-import PatientAppointments from './pages/PatientAppointments.jsx';
-import PatientRecords from './pages/PatientRecords.jsx';
-import PatientConsents from './pages/PatientConsents.jsx';
-import DoctorAppointments from './pages/DoctorAppointments.jsx';
-import DoctorRecords from './pages/DoctorRecords.jsx';
-import HospitalAppointments from './pages/HospitalAppointments.jsx';
-import HospitalConsents from './pages/HospitalConsents.jsx';
 
 export default function App() {
   return (
@@ -139,75 +131,6 @@ export default function App() {
             <Layout>
               <ErrorBoundary>
                 <DoctorHospitalSearch />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-
-        {/* Stage 3: Patient portals */}
-        <Route path="/dashboard/patient/appointments" element={
-          <ProtectedRoute allowedRoles={['patient']}>
-            <Layout>
-              <ErrorBoundary>
-                <PatientAppointments />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-        <Route path="/dashboard/patient/records" element={
-          <ProtectedRoute allowedRoles={['patient']}>
-            <Layout>
-              <ErrorBoundary>
-                <PatientRecords />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-        <Route path="/dashboard/patient/consents" element={
-          <ProtectedRoute allowedRoles={['patient']}>
-            <Layout>
-              <ErrorBoundary>
-                <PatientConsents />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-
-        {/* Stage 3: Doctor portals */}
-        <Route path="/dashboard/doctor/appointments" element={
-          <ProtectedRoute allowedRoles={['doctor']}>
-            <Layout>
-              <ErrorBoundary>
-                <DoctorAppointments />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-        <Route path="/dashboard/doctor/records" element={
-          <ProtectedRoute allowedRoles={['doctor']}>
-            <Layout>
-              <ErrorBoundary>
-                <DoctorRecords />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-
-        {/* Stage 3: Hospital portals */}
-        <Route path="/dashboard/hospital/appointments" element={
-          <ProtectedRoute allowedRoles={['hospital']}>
-            <Layout>
-              <ErrorBoundary>
-                <HospitalAppointments />
-              </ErrorBoundary>
-            </Layout>
-          </ProtectedRoute>
-        } />
-        <Route path="/dashboard/hospital/consents" element={
-          <ProtectedRoute allowedRoles={['hospital']}>
-            <Layout>
-              <ErrorBoundary>
-                <HospitalConsents />
               </ErrorBoundary>
             </Layout>
           </ProtectedRoute>

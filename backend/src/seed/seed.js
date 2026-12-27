@@ -5,14 +5,10 @@ import mongoose from 'mongoose';
 import Patient from '../models/Patient.js';
 import Doctor from '../models/Doctor.js';
 import Hospital from '../models/Hospital.js';
-import MedicalRecord from '../models/MedicalRecord.js';
-import Appointment from '../models/Appointment.js';
-import AccessConsent from '../models/AccessConsent.js';
-import AuditLog from '../models/AuditLog.js';
 import { hashPassword } from '../utils/password.js';
 
 /**
- * PRANA Stage 3 seeder.
+ * PRANA Stage 2 seeder.
  *
  * IMPORTANT: EVERY seeded account uses the exact password `password@123`.
  * No other password may appear in seed scripts, fixtures, or docs.
@@ -153,10 +149,6 @@ async function run() {
   await Patient.deleteMany({});
   await Doctor.deleteMany({});
   await Hospital.deleteMany({});
-  await MedicalRecord.deleteMany({});
-  await Appointment.deleteMany({});
-  await AccessConsent.deleteMany({});
-  await AuditLog.deleteMany({});
 
   const hashed = await hashPassword(SEED_PASSWORD);
 
@@ -170,55 +162,7 @@ async function run() {
     hospitals.map((h) => ({ ...h, passwordHash: hashed }))
   );
 
-  // Create sample Stage 3 data for verified + affiliated doctor/hospital pairs.
-  // Affiliate Dr. Anita Rao (verified) with City General Hospital (verified).
-  const anita = createdDoctors.find((d) => d.name === 'Dr. Anita Rao');
-  const cityGeneral = createdHospitals.find((h) => h.hospitalName === 'City General Hospital');
-
-  if (anita && cityGeneral) {
-    anita.hospitalId = cityGeneral.hospitalId;
-    anita.verificationStatus = 'verified';
-    await anita.save();
-
-    // Sample medical record for patient Ramesh Sharma with consent
-    const ramesh = createdPatients.find((p) => p.name === 'Ramesh Sharma');
-    const record = await MedicalRecord.create({
-      patientId: ramesh.patientId,
-      docId: anita.docId,
-      hospitalId: cityGeneral.hospitalId,
-      diagnosis: 'Hypertension',
-      notes: 'Patient reports occasional headaches. BP 140/90.',
-      vitals: 'BP 140/90, HR 78, Temp 98.6F',
-      prescriptions: 'Amlodipine 5mg once daily',
-      attachments: [],
-      tags: ['hypertension', 'follow-up']
-    });
-
-    // Grant consent: Ramesh -> Dr. Anita Rao
-    await AccessConsent.create({
-      patientId: ramesh.patientId,
-      granteeType: 'doctor',
-      granteeId: anita.docId,
-      scope: 'read',
-      expiresAt: null,
-      revokedAt: null
-    });
-
-    // Sample appointment: Ramesh with Dr. Anita Rao at City General
-    const appointmentSlot = new Date();
-    appointmentSlot.setDate(appointmentSlot.getDate() + 7);
-    appointmentSlot.setHours(10, 0, 0, 0);
-
-    await Appointment.create({
-      patientId: ramesh.patientId,
-      docId: anita.docId,
-      hospitalId: cityGeneral.hospitalId,
-      scheduledSlot: appointmentSlot,
-      status: 'requested'
-    });
-  }
-
-  console.log('=== PRANA Stage 3 Seed Complete ===');
+  console.log('=== PRANA Stage 2 Seed Complete ===');
   console.log(`Seed password (ALL accounts): ${SEED_PASSWORD}`);
   console.log('\nPatients:');
   createdPatients.forEach((p) =>

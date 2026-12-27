@@ -10,9 +10,6 @@ import mongoose from 'mongoose';
 import authRoutes from './routes/auth.js';
 import hospitalRoutes from './routes/hospital.js';
 import doctorRoutes from './routes/doctor.js';
-import recordsRoutes from './routes/records.js';
-import appointmentsRoutes from './routes/appointments.js';
-import consentsRoutes from './routes/consents.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -53,9 +50,6 @@ app.get('/health', (_req, res) => res.json({ ok: true, service: 'prana-backend' 
 app.use('/api/auth', authRoutes);
 app.use('/api/hospitals', hospitalRoutes);
 app.use('/api/doctors', doctorRoutes);
-app.use('/api/records', recordsRoutes);
-app.use('/api/appointments', appointmentsRoutes);
-app.use('/api/consents', consentsRoutes);
 
 const start = async () => {
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/prana');
