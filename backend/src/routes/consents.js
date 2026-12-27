@@ -26,7 +26,11 @@ function isActiveConsent(c) {
  */
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {
-    const { role, id } = req.session.user;
+    const { role, id } = req.session.user || {};
+
+    if (!id) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
 
     let query = {};
     if (role === 'patient') query = { patientId: id };
@@ -71,7 +75,12 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
  */
 router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
   try {
-    const { role, id } = req.session.user;
+    const { role, id } = req.session.user || {};
+
+    if (!id) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
     const now = new Date();
 
     if (role === 'patient') {
@@ -201,9 +210,11 @@ router.post('/', roleGuard('patient', 'doctor'), async (req, res) => {
 router.patch('/:id/approve', roleGuard('patient'), async (req, res) => {
   try {
     const { id } = req.params;
-    const patientId = req.session.user.id;
+    const patientId = req.session.user?.id;
 
-    const consent = await AccessConsent.findOne({ _id: id, patientId, status: 'pending' });
+    if (!patientId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
     if (!consent) {
       return res.status(404).json({ error: 'Pending consent request not found' });
     }
@@ -236,7 +247,11 @@ router.patch('/:id/approve', roleGuard('patient'), async (req, res) => {
 router.patch('/:id/revoke', roleGuard('patient'), async (req, res) => {
   try {
     const { id } = req.params;
-    const patientId = req.session.user.id;
+    const patientId = req.session.user?.id;
+
+    if (!patientId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
 
     const consent = await AccessConsent.findOne({
       _id: id,

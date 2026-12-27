@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, UserPlus, Building2, Clock, RefreshCw, XCircle, CheckCircle } from 'lucide-react';
+import { Shield, UserPlus, Building2, Clock, RefreshCw, XCircle, CheckCircle, ArrowLeft } from 'lucide-react';
 import { consentsAPI, auditAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 

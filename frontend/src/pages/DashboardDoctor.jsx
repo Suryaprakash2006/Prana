@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, Calendar, FileText } from 'lucide-react';
+import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, Calendar, FileText, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const statusColor = {
