@@ -1,49 +1,114 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, FileText, AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
+import {
+  Shield,
+  FileText,
+  AlertCircle,
+  ArrowLeft,
+  RefreshCw,
+  Stethoscope,
+  Building2,
+  Search
+} from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
+import EmergencySummaryCard from '../components/EmergencySummaryCard.jsx';
 
-const PatientRecordCard = ({ record, onResumeDraft, canEdit, isOwnRecord }) => (
-  <div className="card p-4 border-l-4 border-l-slate-400 mb-3">
-    <div className="flex items-start justify-between mb-2">
-      <div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <h4 className="font-bold text-slate-900">{record.diagnosis || 'Untitled Record'}</h4>
-          {record.isDraft && (
-            <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-yellow-50 text-yellow-700 border border-yellow-200">
-              Draft
-            </span>
-          )}
-          {!isOwnRecord && (
-            <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-              Other Doctor ({record.doctorId || record.docId || 'Unknown'})
-            </span>
-          )}
+const PatientRecordCard = ({
+  record,
+  onResumeDraft,
+  canEdit,
+  isOwnRecord
+}) => {
+  const docId = record.doctorId || record.docId || '—';
+  const docLabel = record.doctorName ? `${record.doctorName} (${docId})` : docId;
+  const hospId = record.hospitalId || '—';
+  const hospLabel = record.hospitalName
+    ? `${record.hospitalName} (${hospId})`
+    : `Hospital ${hospId}`;
+
+  return (
+    <div className="card p-4 border-l-4 border-l-prana-500 mb-3 bg-white">
+      <div className="flex items-start justify-between gap-3 mb-2">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h4 className="font-bold text-slate-900">{record.diagnosis || 'Untitled Record'}</h4>
+            {!isOwnRecord && (
+              <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                Other Doctor ({docLabel})
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 flex items-center gap-1.5">
+            <FileText className="w-3 h-3 flex-shrink-0" />
+            Recorded{' '}
+            {record.visitDate
+              ? new Date(record.visitDate).toLocaleDateString()
+              : new Date(record.createdAt).toLocaleDateString()}
+          </p>
         </div>
-        <p className="text-xs text-slate-500">
-          {record.visitDate ? new Date(record.visitDate).toLocaleDateString() : new Date(record.createdAt).toLocaleDateString()}
-        </p>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => onResumeDraft(record)}
+              className="btn-outline text-xs py-1 px-2.5"
+            >
+              {record.isDraft ? 'Resume Draft' : 'Edit Record'}
+            </button>
+          )}
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-prana-50 text-prana-700 border border-prana-100 text-xs font-semibold">
+            {record.isDraft ? 'Draft' : 'Verified'}
+          </span>
+        </div>
       </div>
-      {canEdit && (
-        <button
-          type="button"
-          onClick={() => onResumeDraft(record)}
-          className="btn-outline text-xs py-1 px-2.5"
-        >
-          {record.isDraft ? 'Resume Draft' : 'Edit Record'}
-        </button>
+
+      <div className="grid md:grid-cols-2 gap-4 text-sm text-slate-600 mb-3">
+        <div className="flex items-center gap-1.5">
+          <Stethoscope className="w-4 h-4 flex-shrink-0 text-slate-400" />
+          <span className="font-medium">Doctor:</span> <span>{docLabel}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Building2 className="w-4 h-4 flex-shrink-0 text-slate-400" />
+          <span className="font-medium">Hospital:</span> <span>{hospLabel}</span>
+        </div>
+      </div>
+
+      {record.vitals && (
+        <div className="mb-2">
+          <label className="label text-xs uppercase">Vitals</label>
+          <p className="text-sm text-slate-600">{record.vitals}</p>
+        </div>
+      )}
+      {record.problems && (
+        <div className="mb-2">
+          <label className="label text-xs uppercase">Problems</label>
+          <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.problems}</p>
+        </div>
+      )}
+      {(record.medicationList?.length > 0 || record.medications) && (
+        <div className="mb-2">
+          <label className="label text-xs uppercase">Medications</label>
+          <MedicationTable medicationList={record.medicationList} legacyText={record.medications} />
+        </div>
+      )}
+      {record.testsPerformed && (
+        <div className="mb-2">
+          <label className="label text-xs uppercase">Tests Performed</label>
+          <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.testsPerformed}</p>
+        </div>
+      )}
+      {record.reportSummary && (
+        <div className="mb-2">
+          <label className="label text-xs uppercase">Report Summary</label>
+          <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.reportSummary}</p>
+        </div>
       )}
     </div>
-    <div className="space-y-1 text-sm text-slate-600">
-      {record.problems && <p className="whitespace-pre-wrap">{record.problems}</p>}
-      <MedicationTable medicationList={record.medicationList} legacyText={record.medications} />
-      {record.testsPerformed && <p className="whitespace-pre-wrap">{record.testsPerformed}</p>}
-      {record.reportSummary && <p className="whitespace-pre-wrap">{record.reportSummary}</p>}
-    </div>
-  </div>
-);
+  );
+};
 
 export default function DoctorPreviousPatients() {
   const { user } = useAuth();
@@ -53,6 +118,9 @@ export default function DoctorPreviousPatients() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [diagnosisSearch, setDiagnosisSearch] = useState('');
+  const [hospitalFilter, setHospitalFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [editingDraft, setEditingDraft] = useState(null);
   const [creatingForPatientId, setCreatingForPatientId] = useState(null);
   const [newRecord, setNewRecord] = useState({
@@ -160,7 +228,11 @@ export default function DoctorPreviousPatients() {
   const handleCreateRecord = async (isDraft) => {
     if (!creatingForPatientId) return;
     const activeConsent = consents.find(
-      (c) => c.patientId === creatingForPatientId && c.status === 'approved' && !isRevoked(c) && !isExpired(c)
+      (c) =>
+        c.patientId === creatingForPatientId &&
+        c.status === 'approved' &&
+        !isRevoked(c) &&
+        !isExpired(c)
     );
     try {
       await recordsAPI.create({
@@ -199,22 +271,44 @@ export default function DoctorPreviousPatients() {
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   };
 
-  const getPatientRecords = (patientId) =>
-    records.filter((r) => r.patientId === patientId);
+  const hospitals = useMemo(() => {
+    const map = new Map();
+    records.forEach((r) => {
+      if (!r.hospitalId) return;
+      if (!map.has(r.hospitalId)) {
+        map.set(
+          r.hospitalId,
+          r.hospitalName ? `${r.hospitalName} (${r.hospitalId})` : `Hospital ${r.hospitalId}`
+        );
+      }
+    });
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [records]);
+
+  const hasActiveRecordFilter =
+    diagnosisSearch.trim().length > 0 || hospitalFilter !== 'all' || statusFilter !== 'all';
+
+  const filterPatientRecords = (patientId) => {
+    const q = diagnosisSearch.trim().toLowerCase();
+    return records.filter((r) => {
+      if (r.patientId !== patientId) return false;
+      if (hospitalFilter !== 'all' && r.hospitalId !== hospitalFilter) return false;
+      if (statusFilter === 'draft' && !r.isDraft) return false;
+      if (statusFilter === 'verified' && r.isDraft) return false;
+      if (q && !(r.diagnosis || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  };
 
   if (loading) return null;
 
   const patientMap = new Map();
   consents.forEach((c) => {
-    if (!patientMap.has(c.patientId)) {
-      patientMap.set(c.patientId, []);
-    }
+    if (!patientMap.has(c.patientId)) patientMap.set(c.patientId, []);
     patientMap.get(c.patientId).push(c);
   });
   records.forEach((r) => {
-    if (!patientMap.has(r.patientId)) {
-      patientMap.set(r.patientId, []);
-    }
+    if (!patientMap.has(r.patientId)) patientMap.set(r.patientId, []);
   });
 
   const activeConsentPatients = [];
@@ -222,10 +316,12 @@ export default function DoctorPreviousPatients() {
   const revokedOrNoConsentPatients = [];
 
   Array.from(patientMap.entries()).forEach(([patientId, patientConsents]) => {
-    const active = patientConsents.find((c) => c.status === 'approved' && !isRevoked(c) && !isExpired(c));
+    const active = patientConsents.find(
+      (c) => c.status === 'approved' && !isRevoked(c) && !isExpired(c)
+    );
     const revoked = patientConsents.find((c) => isRevoked(c));
     const expired = patientConsents.find((c) => isExpired(c));
-    const patientRecords = getPatientRecords(patientId);
+    const patientRecords = filterPatientRecords(patientId);
 
     const category = active ? 'active' : expired ? 'expired' : revoked ? 'revoked' : 'none';
     const entry = { patientId, active, expired, revoked, patientRecords, category };
@@ -241,21 +337,25 @@ export default function DoctorPreviousPatients() {
     const isRevokedConsent = category === 'revoked';
 
     return (
-      <div key={patientId} className="card p-5">
-        <div className="flex items-start justify-between mb-3">
+      <div key={patientId} className="card p-5 space-y-4">
+        <div className="flex items-start justify-between">
           <div>
             <h3 className="font-bold text-slate-900">Patient {patientId}</h3>
             <p className="text-xs text-slate-600">
-              {patientRecords.length} record(s) on file
+              {patientRecords.length} record(s) shown
             </p>
           </div>
-          <span className={isActive
-            ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-prana-50 text-prana-700 border-prana-100'
-            : isExpiredConsent
-              ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-yellow-50 text-yellow-700 border-yellow-200'
-              : isRevokedConsent
-                ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-red-50 text-red-700 border-red-100'
-                : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-slate-50 text-slate-700 border-slate-100'}>
+          <span
+            className={
+              isActive
+                ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-prana-50 text-prana-700 border-prana-100'
+                : isExpiredConsent
+                  ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-yellow-50 text-yellow-700 border-yellow-200'
+                  : isRevokedConsent
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-red-50 text-red-700 border-red-100'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-slate-50 text-slate-700 border-slate-100'
+            }
+          >
             {isActive
               ? `Active (${timeRemaining(active)})`
               : isExpiredConsent
@@ -267,50 +367,51 @@ export default function DoctorPreviousPatients() {
         </div>
 
         {isActive && (
-          <div className="mt-4 p-4 rounded-lg bg-prana-50 border border-prana-100">
-            <div className="flex items-start justify-between gap-3 mb-3">
-              <div className="flex items-start gap-3">
-                <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
-                <div>
-                  <h4 className="font-bold text-slate-900 text-sm">Active Consent</h4>
-                  <p className="text-sm text-slate-600 mt-1">
-                    You have {timeRemaining(active)} remaining. Only records from the current consent can be edited.
-                  </p>
+          <>
+            <EmergencySummaryCard patientId={patientId} readOnly />
+
+            <div className="p-4 rounded-lg bg-prana-50 border border-prana-100">
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="flex items-start gap-3">
+                  <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-sm">Active Consent</h4>
+                    <p className="text-sm text-slate-600 mt-1">
+                      You have {timeRemaining(active)} remaining. Only records from the current consent can be edited.
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleStartNewRecord(patientId)}
+                  className="btn-primary text-xs py-1.5 px-3"
+                >
+                  {patientRecords.length === 0 ? 'Enter Record' : 'New Visit Record'}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => handleStartNewRecord(patientId)}
-                className="btn-primary text-xs py-1.5 px-3"
-              >
-                {patientRecords.length === 0 ? 'Enter Record' : 'New Visit Record'}
-              </button>
-            </div>
-            {patientRecords.length > 0 ? (
-              patientRecords.map((r) => {
-                const ownerId = r.doctorId || r.docId;
-                const isOwnRecord = ownerId === user?.docId;
-                const canEdit = isRecordInCurrentConsent(r, active);
-                return (
+              {patientRecords.length > 0 ? (
+                patientRecords.map((r) => (
                   <PatientRecordCard
                     key={r._id}
                     record={r}
-                    isOwnRecord={isOwnRecord}
-                    canEdit={canEdit}
+                    isOwnRecord={(r.doctorId || r.docId) === user?.docId}
+                    canEdit={isRecordInCurrentConsent(r, active)}
                     onResumeDraft={handleResumeDraft}
                   />
-                );
-              })
-            ) : (
-              <p className="text-sm text-slate-500 text-center py-3">
-                No records yet. Click Enter Record to add visit details.
-              </p>
-            )}
-          </div>
+                ))
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-3">
+                  {hasActiveRecordFilter
+                    ? 'No records match your diagnosis filter.'
+                    : 'No records yet. Click Enter Record to add visit details.'}
+                </p>
+              )}
+            </div>
+          </>
         )}
 
         {isExpiredConsent && (
-          <div className="mt-4 p-4 rounded-lg bg-yellow-50 border border-yellow-200">
+          <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200">
             <div className="flex items-start gap-3 mb-3">
               <AlertCircle className="w-4 h-4 text-yellow-700 mt-0.5" />
               <div>
@@ -333,7 +434,7 @@ export default function DoctorPreviousPatients() {
         )}
 
         {(isRevokedConsent || (!isActive && !isExpiredConsent)) && (
-          <div className="mt-4 p-4 rounded-lg bg-slate-50 border border-slate-200">
+          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
             <div className="flex items-start gap-3 mb-3">
               <FileText className="w-4 h-4 text-slate-600 mt-0.5" />
               <div>
@@ -362,7 +463,7 @@ export default function DoctorPreviousPatients() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Previous Patients</h2>
           <p className="text-slate-600 mt-1">
@@ -384,6 +485,37 @@ export default function DoctorPreviousPatients() {
             {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5" />}
           </button>
         </div>
+      </div>
+
+      <div className="card p-4 grid sm:grid-cols-3 gap-3">
+        <div className="relative sm:col-span-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            className="input pl-9 text-sm"
+            placeholder="Filter by diagnosis name..."
+            value={diagnosisSearch}
+            onChange={(e) => setDiagnosisSearch(e.target.value)}
+          />
+        </div>
+        <select
+          className="input text-sm"
+          value={hospitalFilter}
+          onChange={(e) => setHospitalFilter(e.target.value)}
+        >
+          <option value="all">All Hospitals</option>
+          {hospitals.map((h) => (
+            <option key={h.id} value={h.id}>{h.label}</option>
+          ))}
+        </select>
+        <select
+          className="input text-sm"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">All Records</option>
+          <option value="verified">Verified Only</option>
+          <option value="draft">Drafts Only</option>
+        </select>
       </div>
 
       {error && (

@@ -76,6 +76,17 @@ export const nearbyAPI = {
   }
 };
 
+/** Patients: Emergency summary endpoints */
+export const patientsAPI = {
+  getEmergencySummary: (patientId) =>
+    request(`/api/patients/${encodeURIComponent(patientId)}/emergency-summary`),
+  updateEmergencySummary: (patientId, payload) =>
+    request(`/api/patients/${encodeURIComponent(patientId)}/emergency-summary`, {
+      method: 'PUT',
+      body: payload
+    })
+};
+
 /** Stage 3: Consents */
 export const consentsAPI = {
   list: () => request('/api/consents'),

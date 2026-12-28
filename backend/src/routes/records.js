@@ -2,6 +2,8 @@ import express from 'express';
 import MedicalRecord from '../models/MedicalRecord.js';
 import AccessConsent from '../models/AccessConsent.js';
 import AccessAuditLog from '../models/AccessAuditLog.js';
+import Doctor from '../models/Doctor.js';
+import Hospital from '../models/Hospital.js';
 import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
@@ -16,6 +18,35 @@ function normalizeMedicationList(medicationList) {
       frequency: (item.frequency || '').trim(),
       duration: (item.duration || '').trim()
     }));
+}
+
+async function attachDisplayNames(records) {
+  const list = records.map((r) =>
+    typeof r.toObject === 'function' ? r.toObject() : { ...r }
+  );
+
+  const doctorIds = [...new Set(list.map((r) => r.doctorId).filter(Boolean))];
+  const hospitalIds = [...new Set(list.map((r) => r.hospitalId).filter(Boolean))];
+
+  const [doctors, hospitals] = await Promise.all([
+    doctorIds.length
+      ? Doctor.find({ docId: { $in: doctorIds } }).select('docId name').lean()
+      : [],
+    hospitalIds.length
+      ? Hospital.find({ hospitalId: { $in: hospitalIds } })
+          .select('hospitalId hospitalName')
+          .lean()
+      : []
+  ]);
+
+  const docMap = new Map(doctors.map((d) => [d.docId, d.name]));
+  const hospMap = new Map(hospitals.map((h) => [h.hospitalId, h.hospitalName]));
+
+  return list.map((r) => ({
+    ...r,
+    doctorName: docMap.get(r.doctorId) || '',
+    hospitalName: hospMap.get(r.hospitalId) || ''
+  }));
 }
 
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
@@ -47,16 +78,17 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
     }
 
     const records = await MedicalRecord.find(query).sort({ createdAt: -1 });
+    const enrichedRecords = await attachDisplayNames(records);
 
     await AccessAuditLog.create({
       action: 'record:read',
       actorId: id,
       actorType: role,
       targetType: 'record',
-      details: `${role} ${id} read ${records.length} record(s)`
+      details: `${role} ${id} read ${enrichedRecords.length} record(s)`
     });
 
-    return res.json({ records });
+    return res.json({ records: enrichedRecords });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to fetch records' });
   }
@@ -100,6 +132,8 @@ router.get('/:id', roleGuard('patient', 'doctor', 'hospital'), async (req, res) 
       return res.status(403).json({ error: 'No active consent to view this record' });
     }
 
+    const [enrichedRecord] = await attachDisplayNames([record]);
+
     await AccessAuditLog.create({
       action: 'record:view',
       actorId: id,
@@ -109,7 +143,7 @@ router.get('/:id', roleGuard('patient', 'doctor', 'hospital'), async (req, res) 
       details: `${role} ${id} viewed record ${recordId}`
     });
 
-    return res.json({ record });
+    return res.json({ record: enrichedRecord });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to fetch record' });
   }
@@ -178,7 +212,8 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
       details: `Doctor ${doctorId} created ${isDraft ? 'draft ' : ''}record for patient ${patientId}`
     });
 
-    return res.status(201).json({ record });
+    const [enrichedRecord] = await attachDisplayNames([record]);
+    return res.status(201).json({ record: enrichedRecord });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to create record' });
   }
@@ -250,7 +285,8 @@ router.patch('/:id', roleGuard('doctor'), async (req, res) => {
       details: `Doctor ${doctorId} ${isDraft ? 'saved draft ' : ''}edited record ${id}`
     });
 
-    return res.json({ record: updated });
+    const [enrichedRecord] = await attachDisplayNames([updated]);
+    return res.json({ record: enrichedRecord });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to update record' });
   }

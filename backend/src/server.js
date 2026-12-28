@@ -13,6 +13,7 @@ import doctorRoutes from './routes/doctor.js';
 import recordsRoutes from './routes/records.js';
 import consentsRoutes from './routes/consents.js';
 import auditRoutes from './routes/audit.js';
+import patientsRoutes from './routes/patients.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -56,6 +57,7 @@ app.use('/api/doctors', doctorRoutes);
 app.use('/api/records', recordsRoutes);
 app.use('/api/consents', consentsRoutes);
 app.use('/api/audit', auditRoutes);
+app.use('/api/patients', patientsRoutes);
 
 const start = async () => {
   await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/prana');
