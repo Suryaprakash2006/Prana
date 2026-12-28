@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, UserPlus, ArrowLeft, Clock } from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
+import QrCameraScanner from '../components/QrCameraScanner.jsx';
 
 export default function DoctorNewPatient() {
   const { user } = useAuth();
@@ -18,11 +20,13 @@ export default function DoctorNewPatient() {
     diagnosis: '',
     problems: '',
     medications: '',
+    medicationList: [],
     testsPerformed: '',
     reportSummary: '',
     reportUploads: ''
   });
   const [consentStatus, setConsentStatus] = useState(null); // 'pending' | 'approved' | null
+  const lastScannedRef = useRef('');
 
   const isExpired = (c) => c.expiresAt && new Date(c.expiresAt) <= new Date();
 
@@ -56,13 +60,12 @@ export default function DoctorNewPatient() {
     }
   }, [consentStatus, patientId]);
 
-  const handleQRSubmit = async (e) => {
-    e.preventDefault();
+  const submitQrPayloadText = async (rawText) => {
     setLoading(true);
     setError('');
     setSuccess(null);
     try {
-      const payload = JSON.parse(qrPayload);
+      const payload = JSON.parse(rawText);
       if (!payload.patientId) {
         setError('Invalid QR payload: missing patientId');
         return;
@@ -74,6 +77,22 @@ export default function DoctorNewPatient() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCameraScan = useCallback(
+    (decodedText) => {
+      if (loading || consentStatus) return;
+      if (lastScannedRef.current === decodedText) return;
+      lastScannedRef.current = decodedText;
+      setQrPayload(decodedText);
+      submitQrPayloadText(decodedText);
+    },
+    [loading, consentStatus]
+  );
+
+  const handleQRSubmit = async (e) => {
+    e.preventDefault();
+    await submitQrPayloadText(qrPayload);
   };
 
   const handlePatientIdSubmit = async (e) => {
@@ -113,6 +132,9 @@ export default function DoctorNewPatient() {
       .filter(Boolean);
   };
 
+  const cleanMedications = (list) =>
+    (list || []).filter((m) => m && m.name && m.name.trim());
+
   const handleRecordSave = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -123,6 +145,7 @@ export default function DoctorNewPatient() {
         diagnosis: draft.diagnosis,
         problems: draft.problems,
         medications: draft.medications,
+        medicationList: cleanMedications(draft.medicationList),
         testsPerformed: draft.testsPerformed,
         reportSummary: draft.reportSummary,
         reportUploads: normalizeUploads(draft.reportUploads),
@@ -133,6 +156,7 @@ export default function DoctorNewPatient() {
         diagnosis: '',
         problems: '',
         medications: '',
+        medicationList: [],
         testsPerformed: '',
         reportSummary: '',
         reportUploads: ''
@@ -155,6 +179,7 @@ export default function DoctorNewPatient() {
         diagnosis: draft.diagnosis,
         problems: draft.problems,
         medications: draft.medications,
+        medicationList: cleanMedications(draft.medicationList),
         testsPerformed: draft.testsPerformed,
         reportSummary: draft.reportSummary,
         reportUploads: normalizeUploads(draft.reportUploads),
@@ -167,6 +192,16 @@ export default function DoctorNewPatient() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const resetFlow = () => {
+    lastScannedRef.current = '';
+    setConsentStatus(null);
+    setPatientId('');
+    setQrPayload('');
+    setRecords([]);
+    setSuccess(null);
+    setError('');
   };
 
   if (loading && !consentStatus) return null;
@@ -205,11 +240,12 @@ export default function DoctorNewPatient() {
           <h3 className="font-bold text-slate-900 mb-3">Enter Patient Consent Request</h3>
           <p className="text-sm text-slate-600 mb-4">
             Request consent from a patient to access their records. You can scan
-            their QR code or enter their patient ID manually.
+            their QR code with your camera, paste the QR payload, or enter their patient ID.
           </p>
 
           <div className="flex gap-2 mb-4">
             <button
+              type="button"
               onClick={() => setMode('qr')}
               className={mode === 'qr'
                 ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-prana-600 text-white'
@@ -218,6 +254,7 @@ export default function DoctorNewPatient() {
               Scan QR
             </button>
             <button
+              type="button"
               onClick={() => setMode('patient_id')}
               className={mode === 'patient_id'
                 ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-prana-600 text-white'
@@ -228,12 +265,13 @@ export default function DoctorNewPatient() {
           </div>
 
           {mode === 'qr' ? (
-            <form onSubmit={handleQRSubmit} className="space-y-3">
+            <form onSubmit={handleQRSubmit} className="space-y-4">
+              <QrCameraScanner active={mode === 'qr' && !consentStatus} onScan={handleCameraScan} />
               <div>
-                <label className="label">QR Payload</label>
+                <label className="label">Or Paste QR Payload (Fallback)</label>
                 <textarea
                   id="qrPayload"
-                  className="input h-32"
+                  className="input h-24"
                   placeholder="Paste the QR code payload here (JSON with patientId)..."
                   value={qrPayload}
                   onChange={(e) => setQrPayload(e.target.value)}
@@ -283,16 +321,7 @@ export default function DoctorNewPatient() {
             >
               Check Approval Status
             </button>
-            <button
-              onClick={() => {
-                setConsentStatus(null);
-                setPatientId('');
-                setRecords([]);
-                setSuccess(null);
-                setError('');
-              }}
-              className="btn-outline text-sm py-1.5 px-3"
-            >
+            <button onClick={resetFlow} className="btn-outline text-sm py-1.5 px-3">
               Start Over
             </button>
           </div>
@@ -312,16 +341,7 @@ export default function DoctorNewPatient() {
               </div>
             </div>
             <div className="mt-4 flex gap-2">
-              <button
-                onClick={() => {
-                  setConsentStatus(null);
-                  setPatientId('');
-                  setRecords([]);
-                  setSuccess(null);
-                  setError('');
-                }}
-                className="btn-outline text-sm py-1.5 px-3"
-              >
+              <button onClick={resetFlow} className="btn-outline text-sm py-1.5 px-3">
                 Start Over
               </button>
               <button
@@ -352,7 +372,7 @@ export default function DoctorNewPatient() {
                   </div>
                   <div className="space-y-1 text-sm text-slate-600">
                     {r.problems && <p className="whitespace-pre-wrap">{r.problems}</p>}
-                    {r.medications && <p className="whitespace-pre-wrap">{r.medications}</p>}
+                    <MedicationTable medicationList={r.medicationList} legacyText={r.medications} />
                     {r.testsPerformed && <p className="whitespace-pre-wrap">{r.testsPerformed}</p>}
                     {r.reportSummary && <p className="whitespace-pre-wrap">{r.reportSummary}</p>}
                   </div>
@@ -383,14 +403,18 @@ export default function DoctorNewPatient() {
                     placeholder="Enter clinical problems..."
                   />
                 </div>
+                <MedicationEditor
+                  items={draft.medicationList}
+                  onChange={(medicationList) => setDraft({ ...draft, medicationList })}
+                />
                 <div>
-                  <label className="label">Medications</label>
+                  <label className="label">Legacy Medications Note (optional)</label>
                   <input
                     id="recordMedications"
                     className="input"
                     value={draft.medications}
                     onChange={(e) => setDraft({ ...draft, medications: e.target.value })}
-                    placeholder="e.g. Amlodipine 5mg once daily"
+                    placeholder="Optional free-text note for legacy records"
                   />
                 </div>
                 <div>

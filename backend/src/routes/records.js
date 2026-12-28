@@ -6,6 +6,18 @@ import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
 
+function normalizeMedicationList(medicationList) {
+  if (!Array.isArray(medicationList)) return [];
+  return medicationList
+    .filter((item) => item && typeof item.name === 'string' && item.name.trim())
+    .map((item) => ({
+      name: item.name.trim(),
+      dosage: (item.dosage || '').trim(),
+      frequency: (item.frequency || '').trim(),
+      duration: (item.duration || '').trim()
+    }));
+}
+
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {
     const { role, id } = req.session.user || {};
@@ -109,7 +121,8 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
       patientId,
       diagnosis,
       problems,
-      medications,
+      medications = '',
+      medicationList = [],
       testsPerformed,
       reportSummary,
       reportUploads = [],
@@ -139,6 +152,8 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
       return res.status(403).json({ error: 'No active consent from patient to create record' });
     }
 
+    const normalizedMeds = normalizeMedicationList(medicationList);
+
     const record = await MedicalRecord.create({
       patientId,
       doctorId,
@@ -146,6 +161,7 @@ router.post('/', roleGuard('doctor'), async (req, res) => {
       diagnosis,
       problems,
       medications,
+      medicationList: normalizedMeds,
       testsPerformed,
       reportSummary,
       reportUploads,
@@ -175,6 +191,7 @@ router.patch('/:id', roleGuard('doctor'), async (req, res) => {
       diagnosis,
       problems,
       medications,
+      medicationList,
       testsPerformed,
       reportSummary,
       reportUploads,
@@ -211,6 +228,9 @@ router.patch('/:id', roleGuard('doctor'), async (req, res) => {
     if (diagnosis !== undefined) updateData.diagnosis = diagnosis;
     if (problems !== undefined) updateData.problems = problems;
     if (medications !== undefined) updateData.medications = medications;
+    if (medicationList !== undefined) {
+      updateData.medicationList = normalizeMedicationList(medicationList);
+    }
     if (testsPerformed !== undefined) updateData.testsPerformed = testsPerformed;
     if (reportSummary !== undefined) updateData.reportSummary = reportSummary;
     if (reportUploads !== undefined) updateData.reportUploads = reportUploads;

@@ -10,6 +10,17 @@ import mongoose from 'mongoose';
  * SECURITY TODO: aadhaar is never stored here; only patientId/doctorId/hospitalId
  * references are used. Never log record contents containing patient identifiers.
  */
+
+const medicationItemSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    dosage: { type: String, default: '', trim: true },
+    frequency: { type: String, default: '', trim: true },
+    duration: { type: String, default: '', trim: true }
+  },
+  { _id: false }
+);
+
 const medicalRecordSchema = new mongoose.Schema(
   {
     patientId: {
@@ -37,7 +48,8 @@ const medicalRecordSchema = new mongoose.Schema(
     },
     diagnosis: { type: String, trim: true },
     problems: { type: String, trim: true },
-    medications: { type: String, trim: true },
+    medications: { type: String, default: '', trim: true }, // legacy fallback
+    medicationList: { type: [medicationItemSchema], default: [] },
     testsPerformed: { type: String, trim: true },
     reportSummary: { type: String, trim: true },
     reportUploads: [{ type: String, trim: true }], // URLs or references

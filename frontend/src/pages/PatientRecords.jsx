@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { FileText, Stethoscope, Building2, Shield, RefreshCw, ArrowLeft } from 'lucide-react';
 import { recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { MedicationTable } from '../components/MedicationList.jsx';
 
 export default function PatientRecords() {
   const { user } = useAuth();
@@ -107,10 +108,10 @@ export default function PatientRecords() {
                 <p className="text-sm text-slate-600 whitespace-pre-wrap">{r.problems}</p>
               </div>
             )}
-            {r.medications && (
+            {(r.medicationList?.length > 0 || r.medications) && (
               <div className="mb-2">
                 <label className="label text-xs uppercase">Medications</label>
-                <p className="text-sm text-slate-600 whitespace-pre-wrap">{r.medications}</p>
+                <MedicationTable medicationList={r.medicationList} legacyText={r.medications} />
               </div>
             )}
             {r.testsPerformed && (

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Shield, FileText, AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
 
 const PatientRecordCard = ({ record, onResumeDraft, canEdit, isOwnRecord }) => (
   <div className="card p-4 border-l-4 border-l-slate-400 mb-3">
@@ -37,7 +38,7 @@ const PatientRecordCard = ({ record, onResumeDraft, canEdit, isOwnRecord }) => (
     </div>
     <div className="space-y-1 text-sm text-slate-600">
       {record.problems && <p className="whitespace-pre-wrap">{record.problems}</p>}
-      {record.medications && <p className="whitespace-pre-wrap">{record.medications}</p>}
+      <MedicationTable medicationList={record.medicationList} legacyText={record.medications} />
       {record.testsPerformed && <p className="whitespace-pre-wrap">{record.testsPerformed}</p>}
       {record.reportSummary && <p className="whitespace-pre-wrap">{record.reportSummary}</p>}
     </div>
@@ -58,6 +59,7 @@ export default function DoctorPreviousPatients() {
     diagnosis: '',
     problems: '',
     medications: '',
+    medicationList: [],
     testsPerformed: '',
     reportSummary: ''
   });
@@ -78,7 +80,6 @@ export default function DoctorPreviousPatients() {
         (c) => c.doctorId === user?.docId
       );
       setConsents(doctorConsents);
-      // Keep all records returned by the backend (scoped to active consent) so other doctors' records stay visible
       setRecords(recordRes.records || []);
     } catch (err) {
       setError(err.message || 'Failed to load patient records');
@@ -107,6 +108,9 @@ export default function DoctorPreviousPatients() {
     return new Date(record.createdAt) >= new Date(grantedAt);
   };
 
+  const cleanMedications = (list) =>
+    (list || []).filter((m) => m && m.name && m.name.trim());
+
   const handleResumeDraft = (record) => {
     setCreatingForPatientId(null);
     setEditingDraft({
@@ -115,6 +119,7 @@ export default function DoctorPreviousPatients() {
       diagnosis: record.diagnosis || '',
       problems: record.problems || '',
       medications: record.medications || '',
+      medicationList: Array.isArray(record.medicationList) ? record.medicationList : [],
       testsPerformed: record.testsPerformed || '',
       reportSummary: record.reportSummary || ''
     });
@@ -127,6 +132,7 @@ export default function DoctorPreviousPatients() {
         diagnosis: editingDraft.diagnosis,
         problems: editingDraft.problems,
         medications: editingDraft.medications,
+        medicationList: cleanMedications(editingDraft.medicationList),
         testsPerformed: editingDraft.testsPerformed,
         reportSummary: editingDraft.reportSummary,
         isDraft
@@ -145,6 +151,7 @@ export default function DoctorPreviousPatients() {
       diagnosis: '',
       problems: '',
       medications: '',
+      medicationList: [],
       testsPerformed: '',
       reportSummary: ''
     });
@@ -162,6 +169,7 @@ export default function DoctorPreviousPatients() {
         diagnosis: newRecord.diagnosis,
         problems: newRecord.problems,
         medications: newRecord.medications,
+        medicationList: cleanMedications(newRecord.medicationList),
         testsPerformed: newRecord.testsPerformed,
         reportSummary: newRecord.reportSummary,
         reportUploads: [],
@@ -172,6 +180,7 @@ export default function DoctorPreviousPatients() {
         diagnosis: '',
         problems: '',
         medications: '',
+        medicationList: [],
         testsPerformed: '',
         reportSummary: ''
       });
@@ -400,11 +409,15 @@ export default function DoctorPreviousPatients() {
             onChange={(e) => setNewRecord({ ...newRecord, problems: e.target.value })}
             placeholder="Problems"
           />
+          <MedicationEditor
+            items={newRecord.medicationList}
+            onChange={(medicationList) => setNewRecord({ ...newRecord, medicationList })}
+          />
           <input
             className="input"
             value={newRecord.medications}
             onChange={(e) => setNewRecord({ ...newRecord, medications: e.target.value })}
-            placeholder="Medications"
+            placeholder="Legacy Medications Note (optional)"
           />
           <input
             className="input"
@@ -463,11 +476,15 @@ export default function DoctorPreviousPatients() {
             onChange={(e) => setEditingDraft({ ...editingDraft, problems: e.target.value })}
             placeholder="Problems"
           />
+          <MedicationEditor
+            items={editingDraft.medicationList}
+            onChange={(medicationList) => setEditingDraft({ ...editingDraft, medicationList })}
+          />
           <input
             className="input"
             value={editingDraft.medications}
             onChange={(e) => setEditingDraft({ ...editingDraft, medications: e.target.value })}
-            placeholder="Medications"
+            placeholder="Legacy Medications Note (optional)"
           />
           <input
             className="input"
