@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, UserPlus, FileText } from 'lucide-react';
+import { Stethoscope, Mail, Clock, Key, Building2, ArrowRight, UserPlus, FileText, Settings } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const statusColor = {
@@ -28,11 +28,20 @@ export default function DashboardDoctor() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900">Doctor Portal</h2>
-        <p className="text-slate-600 mt-1">
-          Welcome back, {user.name || 'Doctor'}. Manage your profile and verification status.
-        </p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Doctor Portal</h2>
+          <p className="text-slate-600 mt-1">
+            Welcome back, {user.name || 'Doctor'}. Manage your profile and verification status.
+          </p>
+        </div>
+        <Link
+          to="/account/settings"
+          className="btn-outline text-sm py-1.5 px-3 inline-flex items-center gap-1.5"
+        >
+          <Settings className="w-4 h-4" />
+          Account Settings
+        </Link>
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">

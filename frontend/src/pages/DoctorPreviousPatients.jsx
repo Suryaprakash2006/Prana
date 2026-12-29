@@ -15,6 +15,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
 import EmergencySummaryCard from '../components/EmergencySummaryCard.jsx';
 
+const formatPatientHeading = (patientId, patientName) =>
+  patientName ? `${patientName} (${patientId})` : `Patient ${patientId}`;
+
 const PatientRecordCard = ({
   record,
   onResumeDraft,
@@ -311,6 +314,18 @@ export default function DoctorPreviousPatients() {
     if (!patientMap.has(r.patientId)) patientMap.set(r.patientId, []);
   });
 
+  const patientNameMap = new Map();
+  consents.forEach((c) => {
+    if (c.patientId && c.patientName && !patientNameMap.has(c.patientId)) {
+      patientNameMap.set(c.patientId, c.patientName);
+    }
+  });
+  records.forEach((r) => {
+    if (r.patientId && r.patientName && !patientNameMap.has(r.patientId)) {
+      patientNameMap.set(r.patientId, r.patientName);
+    }
+  });
+
   const activeConsentPatients = [];
   const expiredConsentPatients = [];
   const revokedOrNoConsentPatients = [];
@@ -335,12 +350,13 @@ export default function DoctorPreviousPatients() {
     const isActive = category === 'active';
     const isExpiredConsent = category === 'expired';
     const isRevokedConsent = category === 'revoked';
+    const patientHeading = formatPatientHeading(patientId, patientNameMap.get(patientId));
 
     return (
       <div key={patientId} className="card p-5 space-y-4">
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="font-bold text-slate-900">Patient {patientId}</h3>
+            <h3 className="font-bold text-slate-900">{patientHeading}</h3>
             <p className="text-xs text-slate-600">
               {patientRecords.length} record(s) shown
             </p>
@@ -527,7 +543,7 @@ export default function DoctorPreviousPatients() {
       {creatingForPatientId && (
         <div className="card p-5 border-2 border-prana-200 space-y-3">
           <h3 className="font-bold text-slate-900">
-            Enter Record — Patient {creatingForPatientId}
+            Enter Record — {formatPatientHeading(creatingForPatientId, patientNameMap.get(creatingForPatientId))}
           </h3>
           <input
             className="input"
@@ -594,7 +610,7 @@ export default function DoctorPreviousPatients() {
       {editingDraft && (
         <div className="card p-5 border-2 border-prana-200 space-y-3">
           <h3 className="font-bold text-slate-900">
-            Edit Record — Patient {editingDraft.patientId}
+            Edit Record — {formatPatientHeading(editingDraft.patientId, patientNameMap.get(editingDraft.patientId))}
           </h3>
           <input
             className="input"

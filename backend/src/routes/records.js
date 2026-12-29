@@ -4,6 +4,7 @@ import AccessConsent from '../models/AccessConsent.js';
 import AccessAuditLog from '../models/AccessAuditLog.js';
 import Doctor from '../models/Doctor.js';
 import Hospital from '../models/Hospital.js';
+import Patient from '../models/Patient.js';
 import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
@@ -27,8 +28,9 @@ async function attachDisplayNames(records) {
 
   const doctorIds = [...new Set(list.map((r) => r.doctorId).filter(Boolean))];
   const hospitalIds = [...new Set(list.map((r) => r.hospitalId).filter(Boolean))];
+  const patientIds = [...new Set(list.map((r) => r.patientId).filter(Boolean))];
 
-  const [doctors, hospitals] = await Promise.all([
+  const [doctors, hospitals, patients] = await Promise.all([
     doctorIds.length
       ? Doctor.find({ docId: { $in: doctorIds } }).select('docId name').lean()
       : [],
@@ -36,18 +38,24 @@ async function attachDisplayNames(records) {
       ? Hospital.find({ hospitalId: { $in: hospitalIds } })
           .select('hospitalId hospitalName')
           .lean()
+      : [],
+    patientIds.length
+      ? Patient.find({ patientId: { $in: patientIds } }).select('patientId name').lean()
       : []
   ]);
 
   const docMap = new Map(doctors.map((d) => [d.docId, d.name]));
   const hospMap = new Map(hospitals.map((h) => [h.hospitalId, h.hospitalName]));
+  const patientMap = new Map(patients.map((p) => [p.patientId, p.name]));
 
   return list.map((r) => ({
     ...r,
+    patientName: patientMap.get(r.patientId) || '',
     doctorName: docMap.get(r.doctorId) || '',
     hospitalName: hospMap.get(r.hospitalId) || ''
   }));
 }
+
 
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {

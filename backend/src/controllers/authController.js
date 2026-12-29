@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import Patient from '../models/Patient.js';
 import Doctor from '../models/Doctor.js';
 import Hospital from '../models/Hospital.js';
@@ -263,10 +264,37 @@ export async function logout(req, res) {
 
 /** GET /api/auth/me */
 export async function me(req, res) {
-  if (!req.session.user) {
-    return res.status(401).json({ error: 'Not authenticated' });
+  try {
+    const sessionUser = req.session?.user;
+    if (!sessionUser?.role || !sessionUser?.id) {
+      return res.status(401).json({ error: 'Not authenticated' });
+    }
+
+    const { role, id } = sessionUser;
+
+    if (role === 'patient') {
+      const doc = await Patient.findOne({ patientId: id });
+      if (!doc) return res.status(404).json({ error: 'Patient not found' });
+      return res.json({ user: { ...doc.toPublicJSON(), role: 'patient' } });
+    }
+
+    if (role === 'doctor') {
+      const doc = await Doctor.findOne({ docId: id });
+      if (!doc) return res.status(404).json({ error: 'Doctor not found' });
+      return res.json({ user: { ...doc.toPublicJSON(), role: 'doctor' } });
+    }
+
+    if (role === 'hospital') {
+      const doc = await Hospital.findOne({ hospitalId: id });
+      if (!doc) return res.status(404).json({ error: 'Hospital not found' });
+      return res.json({ user: { ...doc.toPublicJSON(), role: 'hospital' } });
+    }
+
+    return res.json({ user: sessionUser });
+  } catch (err) {
+    console.error('[auth me]', err);
+    return res.status(500).json({ error: 'Failed to load current user' });
   }
-  return res.json({ user: req.session.user });
 }
 
 const GENERATORS = {
@@ -287,4 +315,144 @@ async function generateUniqueId(Model, field) {
     attempts += 1;
   }
   throw new Error(`Could not generate unique ${field}`);
+}
+
+export async function updateProfile(req, res) {
+  try {
+    const { role, id } = req.session.user || {};
+    if (!role || !id) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    if (role === 'patient') {
+      const { name, phone, email, address, dob, gender } = req.body || {};
+      const update = {};
+      if (name !== undefined) update.name = String(name).trim();
+      if (phone !== undefined) update.phone = String(phone).trim();
+      if (email !== undefined) update.email = String(email).trim().toLowerCase();
+      if (address !== undefined) update.address = String(address).trim();
+      if (dob !== undefined) update.dob = dob ? new Date(dob) : null;
+      if (gender !== undefined) update.gender = String(gender).trim();
+
+      const doc = await Patient.findOneAndUpdate(
+        { patientId: id },
+        { $set: update },
+        { new: true, runValidators: true }
+      );
+      if (!doc) return res.status(404).json({ error: 'Patient not found' });
+
+      const user = doc.toPublicJSON();
+      req.session.user = { ...req.session.user, ...user, role: 'patient', id };
+      return res.json({ user: { ...user, role: 'patient' } });
+    }
+
+    if (role === 'doctor') {
+      const { name, phone, email, studyBackground, specialization, dob, gender, address } = req.body || {};
+      const update = {};
+      if (name !== undefined) update.name = String(name).trim();
+      if (phone !== undefined) update.phone = String(phone).trim();
+      if (email !== undefined) update.email = String(email).trim().toLowerCase();
+      if (studyBackground !== undefined) update.studyBackground = String(studyBackground).trim();
+      if (specialization !== undefined) update.specialization = String(specialization).trim();
+      if (dob !== undefined) update.dob = dob ? new Date(dob) : null;
+      if (gender !== undefined) update.gender = String(gender).trim();
+      if (address !== undefined) update.address = String(address).trim();
+
+      const doc = await Doctor.findOneAndUpdate(
+        { docId: id },
+        { $set: update },
+        { new: true, runValidators: true }
+      );
+      if (!doc) return res.status(404).json({ error: 'Doctor not found' });
+
+      const user = doc.toPublicJSON();
+      req.session.user = { ...req.session.user, ...user, role: 'doctor', id };
+      return res.json({ user: { ...user, role: 'doctor' } });
+    }
+
+    if (role === 'hospital') {
+      const { hospitalName, ceaRegistrationNumber, location, contact } = req.body || {};
+      const update = {};
+      if (hospitalName !== undefined) update.hospitalName = String(hospitalName).trim();
+      if (ceaRegistrationNumber !== undefined) {
+        update.ceaRegistrationNumber = String(ceaRegistrationNumber).trim();
+      }
+      if (location && typeof location === 'object') {
+        if (location.address !== undefined) update['location.address'] = String(location.address).trim();
+        if (location.city !== undefined) update['location.city'] = String(location.city).trim();
+        if (location.state !== undefined) update['location.state'] = String(location.state).trim();
+        if (location.pincode !== undefined) update['location.pincode'] = String(location.pincode).trim();
+      }
+      if (contact && typeof contact === 'object') {
+        if (contact.phone !== undefined) update['contact.phone'] = String(contact.phone).trim();
+        if (contact.email !== undefined) update['contact.email'] = String(contact.email).trim().toLowerCase();
+      }
+
+      const doc = await Hospital.findOneAndUpdate(
+        { hospitalId: id },
+        { $set: update },
+        { new: true, runValidators: true }
+      );
+      if (!doc) return res.status(404).json({ error: 'Hospital not found' });
+
+      const user = doc.toPublicJSON();
+      req.session.user = { ...req.session.user, ...user, id };
+      return res.json({ user });
+    }
+
+    return res.status(403).json({ error: 'Role not supported for profile updates' });
+  } catch (err) {
+    console.error('[auth updateProfile]', err);
+    return res.status(500).json({ error: 'Failed to update profile details' });
+  }
+}
+
+export async function updatePassword(req, res) {
+  try {
+    const { role, id } = req.session.user || {};
+    if (!role || !id) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required' });
+    }
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters' });
+    }
+
+    let model = null;
+    let filter = null;
+    if (role === 'patient') {
+      model = Patient;
+      filter = { patientId: id };
+    } else if (role === 'doctor') {
+      model = Doctor;
+      filter = { docId: id };
+    } else if (role === 'hospital') {
+      model = Hospital;
+      filter = { hospitalId: id };
+    } else {
+      return res.status(403).json({ error: 'Role not supported for password updates' });
+    }
+
+    const account = await model.findOne(filter);
+    if (!account) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    const valid = await bcrypt.compare(String(currentPassword), account.passwordHash);
+    if (!valid) {
+      return res.status(400).json({ error: 'Current password is incorrect' });
+    }
+
+    account.passwordHash = await bcrypt.hash(String(newPassword), 10);
+    await account.save();
+
+    return res.json({ message: 'Password updated successfully' });
+  } catch (err) {
+    console.error('[auth updatePassword]', err);
+    return res.status(500).json({ error: 'Failed to update password' });
+  }
 }

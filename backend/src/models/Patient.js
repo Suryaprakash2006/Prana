@@ -33,7 +33,11 @@ const patientSchema = new mongoose.Schema(
       allergies: { type: String, default: '', trim: true },
       chronicConditions: { type: String, default: '', trim: true },
       emergencyContact: { type: String, default: '', trim: true }
-    }
+    },
+    dob: { type: Date, default: null },
+    gender: { type: String, trim: true, default: '' },
+    address: { type: String, trim: true, default: '' },
+
   },
   { timestamps: true }
 );

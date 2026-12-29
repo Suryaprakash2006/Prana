@@ -22,12 +22,12 @@ import HospitalDoctorRequests from './pages/HospitalDoctorRequests.jsx';
 import HospitalDoctorsList from './pages/HospitalDoctorsList.jsx';
 import DoctorHospitalSearch from './pages/DoctorHospitalSearch.jsx';
 import NearbyHospitals from './pages/NearbyHospitals.jsx';
-// Stage 3 pages
 import PatientRecords from './pages/PatientRecords.jsx';
 import PatientQRGenerator from './pages/PatientQRGenerator.jsx';
 import PatientConsentManager from './pages/PatientConsentManager.jsx';
 import DoctorNewPatient from './pages/DoctorNewPatient.jsx';
 import DoctorPreviousPatients from './pages/DoctorPreviousPatients.jsx';
+import AccountSettings from './pages/AccountSettings.jsx';
 
 export default function App() {
   return (
@@ -190,6 +190,16 @@ export default function App() {
             </Layout>
           </ProtectedRoute>
         } />
+        <Route path="/account/settings" element={
+          <ProtectedRoute allowedRoles={['patient', 'doctor', 'hospital']}>
+            <Layout>
+              <ErrorBoundary>
+                <AccountSettings />
+              </ErrorBoundary>
+            </Layout>
+          </ProtectedRoute>
+        } />
+
       </Routes>
     </AuthProvider>
   );

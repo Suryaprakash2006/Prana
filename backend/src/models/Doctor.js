@@ -42,7 +42,10 @@ const doctorSchema = new mongoose.Schema(
       type: String,
       enum: ['pending', 'verified', 'rejected'],
       default: 'pending'
-    }
+    },
+    dob: { type: Date, default: null },
+    gender: { type: String, trim: true, default: '' },
+    address: { type: String, trim: true, default: '' },
   },
   { timestamps: true }
 );

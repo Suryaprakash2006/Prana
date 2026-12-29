@@ -8,8 +8,11 @@ import {
   loginHospital,
   loginAdmin,
   logout,
-  me
+  me,
+  updateProfile,
+  updatePassword
 } from '../controllers/authController.js';
+import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
 
@@ -27,5 +30,9 @@ router.post('/login/admin', loginAdmin);
 // Session
 router.post('/logout', logout);
 router.get('/me', me);
+
+// Account settings (no forgot-password flow)
+router.patch('/profile', roleGuard('patient', 'doctor', 'hospital'), updateProfile);
+router.patch('/password', roleGuard('patient', 'doctor', 'hospital'), updatePassword);
 
 export default router;

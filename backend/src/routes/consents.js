@@ -18,17 +18,26 @@ function isActiveConsent(c) {
 async function enrichConsents(consentsWithStatus) {
   const doctorIds = new Set();
   const hospitalIds = new Set();
+  const patientIds = new Set();
 
   for (const c of consentsWithStatus) {
     if (c.doctorId) doctorIds.add(c.doctorId);
     if (c.hospitalId) hospitalIds.add(c.hospitalId);
+    if (c.patientId) patientIds.add(c.patientId);
   }
 
-  const doctors = doctorIds.size
-    ? await Doctor.find({ docId: { $in: [...doctorIds] } })
-        .select('docId name specialization hospitalId')
-        .lean()
-    : [];
+  const [doctors, patients] = await Promise.all([
+    doctorIds.size
+      ? Doctor.find({ docId: { $in: [...doctorIds] } })
+          .select('docId name specialization hospitalId')
+          .lean()
+      : [],
+    patientIds.size
+      ? Patient.find({ patientId: { $in: [...patientIds] } })
+          .select('patientId name')
+          .lean()
+      : []
+  ]);
 
   for (const d of doctors) {
     if (d.hospitalId) hospitalIds.add(d.hospitalId);
@@ -42,12 +51,14 @@ async function enrichConsents(consentsWithStatus) {
 
   const doctorMap = new Map(doctors.map((d) => [d.docId, d]));
   const hospitalMap = new Map(hospitals.map((h) => [h.hospitalId, h.hospitalName]));
+  const patientMap = new Map(patients.map((p) => [p.patientId, p.name]));
 
   return consentsWithStatus.map((c) => {
     const doc = c.doctorId ? doctorMap.get(c.doctorId) : null;
     const resolvedHospitalId = c.hospitalId || doc?.hospitalId || '';
     return {
       ...c,
+      patientName: c.patientId ? patientMap.get(c.patientId) || '' : '',
       doctorName: doc?.name || '',
       doctorSpecialization: doc?.specialization || '',
       hospitalId: resolvedHospitalId,
@@ -55,6 +66,7 @@ async function enrichConsents(consentsWithStatus) {
     };
   });
 }
+
 
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {

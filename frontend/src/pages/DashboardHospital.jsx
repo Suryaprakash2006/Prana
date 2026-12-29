@@ -1,5 +1,5 @@
 import { useAuth } from '../context/AuthContext.jsx';
-import { Building2, Mail, MapPin, Clock, UserPlus, User } from 'lucide-react';
+import { Building2, Mail, MapPin, Clock, UserPlus, User, Settings } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const statusColor = {
@@ -22,11 +22,20 @@ export default function DashboardHospital() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900">Hospital Portal</h2>
-        <p className="text-slate-600 mt-1">
-          Welcome back, {hospitalName}. Manage your hospital profile and verification.
-        </p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Hospital Portal</h2>
+          <p className="text-slate-600 mt-1">
+            Welcome back, {hospitalName}. Manage your hospital profile and verification.
+          </p>
+        </div>
+        <Link
+          to="/account/settings"
+          className="btn-outline text-sm py-1.5 px-3 inline-flex items-center gap-1.5"
+        >
+          <Settings className="w-4 h-4" />
+          Account Settings
+        </Link>
       </div>
 
       <div className="grid md:grid-cols-3 gap-6">

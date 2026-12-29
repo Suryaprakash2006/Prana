@@ -1,12 +1,22 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
 async function request(path, { method = 'GET', body, headers = {}, ...opts } = {}) {
+  const serializedBody =
+    body === undefined
+      ? undefined
+      : typeof body === 'string'
+        ? body
+        : JSON.stringify(body);
+
   const res = await fetch(`${API_BASE}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...headers },
+    headers: {
+      ...(serializedBody !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...headers
+    },
     credentials: 'include',
     ...opts,
-    body: body ? JSON.stringify(body) : undefined
+    body: serializedBody
   });
 
   let data = null;
@@ -24,6 +34,7 @@ async function request(path, { method = 'GET', body, headers = {}, ...opts } = {
   return data;
 }
 
+
 export const authAPI = {
   me: () => request('/api/auth/me'),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
@@ -33,7 +44,18 @@ export const authAPI = {
   loginPatient: (d) => request('/api/auth/login/patient', { method: 'POST', body: d }),
   loginDoctor: (d) => request('/api/auth/login/doctor', { method: 'POST', body: d }),
   loginHospital: (d) => request('/api/auth/login/hospital', { method: 'POST', body: d }),
-  loginAdmin: (d) => request('/api/auth/login/admin', { method: 'POST', body: d })
+  loginAdmin: (d) => request('/api/auth/login/admin', { method: 'POST', body: d }),
+  updateProfile: (payload) =>
+    request('/api/auth/profile', {
+      method: 'PATCH',
+      body: payload
+    }),
+  updatePassword: (payload) =>
+    request('/api/auth/password', {
+      method: 'PATCH',
+      body: payload
+    }),
+
 };
 
 /** Admin: Hospital verification endpoints */
