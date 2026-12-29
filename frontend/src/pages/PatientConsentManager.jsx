@@ -1,15 +1,68 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, UserPlus, Building2, Clock, RefreshCw, XCircle, CheckCircle, ArrowLeft } from 'lucide-react';
+import {
+  Clock,
+  RefreshCw,
+  XCircle,
+  CheckCircle,
+  ArrowLeft,
+  HeartPulse,
+  FileText,
+  Shield
+} from 'lucide-react';
 import { consentsAPI, auditAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
-const statusColor = {
-  pending: 'bg-yellow-50 text-yellow-700 border-yellow-100',
-  approved: 'bg-prana-50 text-prana-700 border-prana-100',
-  expired: 'bg-red-50 text-red-700 border-red-100',
-  revoked: 'bg-slate-50 text-slate-700 border-slate-100'
+const ACTION_LABELS = {
+  'consent:request': 'Consent Requested',
+  'consent:approve': 'Consent Approved',
+  'consent:revoke': 'Consent Revoked',
+  'consent:grant': 'Consent Granted',
+  'record:read': 'Records List Viewed',
+  'record:view': 'Record Viewed',
+  'record:create': 'Visit Record Created',
+  'record:edit': 'Visit Record Updated',
+  'emergency:read': 'Emergency Summary Viewed',
+  'emergency:update': 'Emergency Summary Updated'
 };
+
+function getActionMeta(action) {
+  if (action === 'emergency:read' || action === 'emergency:update') {
+    return {
+      label: ACTION_LABELS[action] || action,
+      category: 'emergency',
+      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+      borderClass: 'border-l-rose-500 bg-rose-50/30',
+      Icon: HeartPulse
+    };
+  }
+  if (action?.startsWith('record:')) {
+    return {
+      label: ACTION_LABELS[action] || action,
+      category: 'records',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+      borderClass: 'border-l-blue-500',
+      Icon: FileText
+    };
+  }
+  return {
+    label: ACTION_LABELS[action] || action,
+    category: 'consents',
+    badgeClass: 'bg-prana-50 text-prana-700 border-prana-200',
+    borderClass: 'border-l-prana-500',
+    Icon: Shield
+  };
+}
+
+function formatConsentParty(c) {
+  if (c.doctorId) {
+    return c.doctorName ? `${c.doctorName} (${c.doctorId})` : `Doctor ${c.doctorId}`;
+  }
+  if (c.hospitalId) {
+    return c.hospitalName ? `${c.hospitalName} (${c.hospitalId})` : `Hospital ${c.hospitalId}`;
+  }
+  return 'Unknown party';
+}
 
 export default function PatientConsentManager() {
   const { user } = useAuth();
@@ -21,6 +74,8 @@ export default function PatientConsentManager() {
   const [refreshing, setRefreshing] = useState(false);
   const [granting, setGranting] = useState(false);
   const [revoking, setRevoking] = useState(new Set());
+  const [logFilter, setLogFilter] = useState('all'); // all | emergency | records | consents
+  const [roleFilter, setRoleFilter] = useState('doctor'); // all | patient | doctor | hospital
 
   useEffect(() => {
     loadData();
@@ -33,10 +88,8 @@ export default function PatientConsentManager() {
         consentsAPI.list(),
         auditAPI.list()
       ]);
-      setConsents(consentRes.consents);
-      setAuditLogs(auditRes.logs.filter((l) =>
-        l.targetType === 'consent' || l.targetType === 'record'
-      ));
+      setConsents(consentRes.consents || []);
+      setAuditLogs(auditRes.logs || []);
     } catch (err) {
       setError(err.message || 'Failed to load consents');
     } finally {
@@ -85,8 +138,17 @@ export default function PatientConsentManager() {
     if (ms <= 0) return 'Expired';
     const h = Math.floor(ms / 3600000);
     const m = Math.floor((ms % 3600000) / 60000);
-    return h > 0 ? h + 'h ' + m + 'm' : m + 'm';
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
   };
+
+  const filteredLogs = useMemo(() => {
+    return auditLogs.filter((l) => {
+      const meta = getActionMeta(l.action);
+      if (logFilter !== 'all' && meta.category !== logFilter) return false;
+      if (roleFilter !== 'all' && l.actorType !== roleFilter) return false;
+      return true;
+    });
+  }, [auditLogs, logFilter, roleFilter]);
 
   if (loading) return null;
 
@@ -99,8 +161,9 @@ export default function PatientConsentManager() {
     <div key={c._id} className="card p-4 border-l-4 border-l-yellow-500">
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h4 className="font-bold text-slate-900">Doctor {c.doctorId}</h4>
+          <h4 className="font-bold text-slate-900">{formatConsentParty(c)}</h4>
           <p className="text-xs text-slate-500">
+            {c.hospitalName ? `${c.hospitalName} • ` : ''}
             Method: {c.method} &bull; Requested {new Date(c.createdAt).toLocaleString()}
           </p>
         </div>
@@ -131,8 +194,9 @@ export default function PatientConsentManager() {
     <div key={c._id} className="card p-4 border-l-4 border-l-prana-500">
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h4 className="font-bold text-slate-900">{c.doctorId ? 'Doctor ' + c.doctorId : 'Hospital ' + c.hospitalId}</h4>
+          <h4 className="font-bold text-slate-900">{formatConsentParty(c)}</h4>
           <p className="text-xs text-slate-500">
+            {c.hospitalName ? `${c.hospitalName} • ` : ''}
             Method: {c.method} &bull; Scope: {c.scope || 'read'}
           </p>
         </div>
@@ -166,8 +230,9 @@ export default function PatientConsentManager() {
     <div key={c._id} className="card p-4 border-l-4 border-l-slate-500">
       <div className="flex items-start justify-between mb-2">
         <div>
-          <h4 className="font-bold text-slate-900">{c.doctorId ? 'Doctor ' + c.doctorId : 'Hospital ' + c.hospitalId}</h4>
+          <h4 className="font-bold text-slate-900">{formatConsentParty(c)}</h4>
           <p className="text-xs text-slate-500">
+            {c.hospitalName ? `${c.hospitalName} • ` : ''}
             Status: {c.status === 'expired' ? 'Expired' : 'Revoked'}
           </p>
         </div>
@@ -176,29 +241,69 @@ export default function PatientConsentManager() {
         </span>
       </div>
       <p className="text-sm text-slate-600">
-        Revoked {c.revokedAt ? new Date(c.revokedAt).toLocaleDateString() : 'unknown'}
+        {c.status === 'revoked'
+          ? `Revoked ${c.revokedAt ? new Date(c.revokedAt).toLocaleDateString() : 'recently'}`
+          : `Expired ${c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : 'recently'}`}
       </p>
     </div>
   );
 
-  const renderAuditItem = (l) => (
-    <div key={l.action + '-' + l.createdAt} className="card p-3 border-l-2 border-l-slate-400">
-      <div className="flex items-center justify-between mb-1">
-        <span className="font-medium text-slate-900 text-sm">{l.action}</span>
-        <span className="text-xs text-slate-400">{new Date(l.createdAt).toLocaleString()}</span>
+  const renderAuditItem = (l) => {
+    const meta = getActionMeta(l.action);
+    const Icon = meta.Icon;
+    const actorDisplay = l.actorLabel || `${l.actorType} ${l.actorId}`;
+    const isEmergency = meta.category === 'emergency';
+
+    return (
+      <div
+        key={l._id || `${l.action}-${l.createdAt}-${l.actorId}`}
+        className={`card p-3.5 border-l-4 ${meta.borderClass} space-y-1.5`}
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${meta.badgeClass}`}>
+              <Icon className="w-3.5 h-3.5" />
+              {meta.label}
+            </span>
+            {isEmergency && (
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800">
+                Emergency Alert
+              </span>
+            )}
+            {l.method && (
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">
+                via {l.method}
+              </span>
+            )}
+          </div>
+          <span className="text-xs text-slate-400">
+            {new Date(l.createdAt).toLocaleString()}
+          </span>
+        </div>
+
+        <p className="text-sm text-slate-800 font-medium">
+          <span className="capitalize text-slate-500 mr-1">{l.actorType}:</span>
+          {actorDisplay}
+          {l.hospitalName && l.actorType === 'doctor' && (
+            <span className="text-xs text-slate-500 ml-2">• {l.hospitalName}</span>
+          )}
+        </p>
+
+        <p className="text-xs text-slate-500">
+          {l.details || ''}
+          {l.targetPatientName && l.targetId === user?.patientId
+            ? ` (${l.targetPatientName})`
+            : ''}
+        </p>
       </div>
-      <p className="text-sm text-slate-600 mb-1">
-        {l.actorType} {l.actorId} {l.method ? '(via ' + l.method + ')' : ''}
-      </p>
-      <p className="text-xs text-slate-500">{l.details || ''}</p>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Consent & Access</h2>
+          <h2 className="text-2xl font-bold text-slate-900">Consent &amp; Access</h2>
           <p className="text-slate-600 mt-1">
             Manage who can access your medical records.
           </p>
@@ -268,17 +373,44 @@ export default function PatientConsentManager() {
         )}
       </div>
 
-      <div className="card">
-        <h3 className="font-bold text-slate-900 mb-3">Access History</h3>
-        <p className="text-sm text-slate-600 mb-3">
-          Who accessed your records and when.
-        </p>
-        {auditLogs.length === 0 ? (
+      <div className="card space-y-3">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <h3 className="font-bold text-slate-900">Access History</h3>
+            <p className="text-sm text-slate-600">
+              Who accessed your records, consents, or emergency summary and when.
+            </p>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <select
+              className="input text-xs py-1.5"
+              value={logFilter}
+              onChange={(e) => setLogFilter(e.target.value)}
+            >
+              <option value="all">All Activity</option>
+              <option value="emergency">Emergency Summary</option>
+              <option value="records">Medical Records</option>
+              <option value="consents">Consents</option>
+            </select>
+            <select
+              className="input text-xs py-1.5"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+            >
+              <option value="all">All Roles</option>
+              <option value="patient">Patient</option>
+              <option value="doctor">Doctor</option>
+              <option value="hospital">Hospital</option>
+            </select>
+          </div>
+        </div>
+
+        {filteredLogs.length === 0 ? (
           <p className="text-sm text-slate-500 text-center py-4">
-            No access events recorded yet.
+            No access events match the selected filters.
           </p>
         ) : (
-          auditLogs.map(renderAuditItem)
+          <div className="space-y-2.5">{filteredLogs.map(renderAuditItem)}</div>
         )}
       </div>
     </div>

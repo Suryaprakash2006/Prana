@@ -15,6 +15,47 @@ function isActiveConsent(c) {
   return true;
 }
 
+async function enrichConsents(consentsWithStatus) {
+  const doctorIds = new Set();
+  const hospitalIds = new Set();
+
+  for (const c of consentsWithStatus) {
+    if (c.doctorId) doctorIds.add(c.doctorId);
+    if (c.hospitalId) hospitalIds.add(c.hospitalId);
+  }
+
+  const doctors = doctorIds.size
+    ? await Doctor.find({ docId: { $in: [...doctorIds] } })
+        .select('docId name specialization hospitalId')
+        .lean()
+    : [];
+
+  for (const d of doctors) {
+    if (d.hospitalId) hospitalIds.add(d.hospitalId);
+  }
+
+  const hospitals = hospitalIds.size
+    ? await Hospital.find({ hospitalId: { $in: [...hospitalIds] } })
+        .select('hospitalId hospitalName')
+        .lean()
+    : [];
+
+  const doctorMap = new Map(doctors.map((d) => [d.docId, d]));
+  const hospitalMap = new Map(hospitals.map((h) => [h.hospitalId, h.hospitalName]));
+
+  return consentsWithStatus.map((c) => {
+    const doc = c.doctorId ? doctorMap.get(c.doctorId) : null;
+    const resolvedHospitalId = c.hospitalId || doc?.hospitalId || '';
+    return {
+      ...c,
+      doctorName: doc?.name || '',
+      doctorSpecialization: doc?.specialization || '',
+      hospitalId: resolvedHospitalId,
+      hospitalName: resolvedHospitalId ? hospitalMap.get(resolvedHospitalId) || '' : ''
+    };
+  });
+}
+
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {
     const { role, id } = req.session.user || {};
@@ -42,15 +83,17 @@ router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => 
       return obj;
     });
 
+    const enrichedConsents = await enrichConsents(consentsWithStatus);
+
     await AccessAuditLog.create({
       action: 'consent:read',
       actorId: id,
       actorType: role,
       targetType: 'consent',
-      details: `${role} ${id} read ${consentsWithStatus.length} consent(s)`
+      details: `${role} ${id} read ${enrichedConsents.length} consent(s)`
     });
 
-    return res.json({ consents: consentsWithStatus });
+    return res.json({ consents: enrichedConsents });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to fetch consents' });
   }
