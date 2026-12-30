@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, UserPlus, ArrowLeft, Clock, Upload, X } from 'lucide-react';
-import { consentsAPI, recordsAPI } from '../api.js';
+import { consentsAPI, recordsAPI, patientsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
 import QrCameraScanner from '../components/QrCameraScanner.jsx';
@@ -67,6 +67,7 @@ export default function DoctorNewPatient() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(null);
   const [records, setRecords] = useState([]);
+  const [emergencySummary, setEmergencySummary] = useState(null);
   const [draft, setDraft] = useState(emptyDraft);
   const [consentStatus, setConsentStatus] = useState(null); // 'pending' | 'approved' | null
   const lastScannedRef = useRef('');
@@ -86,14 +87,19 @@ export default function DoctorNewPatient() {
       );
       if (active) {
         setConsentStatus('approved');
-        const { records: allRecords } = await recordsAPI.list();
+        const [{ records: allRecords }, summaryRes] = await Promise.all([
+          recordsAPI.list(),
+          patientsAPI.getEmergencySummary(pid).catch(() => ({ emergencySummary: null }))
+        ]);
         setRecords(allRecords.filter((r) => r.patientId === pid));
+        setEmergencySummary(summaryRes?.emergencySummary || null);
         return;
       }
       const pending = matching.find((c) => c.status === 'pending' && !isRevoked(c));
       if (pending) {
         setConsentStatus('pending');
         setRecords([]);
+        setEmergencySummary(null);
       }
     } catch (_) {
       // Ignore transient check errors
@@ -248,12 +254,15 @@ export default function DoctorNewPatient() {
     setPatientId('');
     setQrPayload('');
     setRecords([]);
+    setEmergencySummary(null);
     setDraft(emptyDraft());
     setSuccess(null);
     setError('');
   };
 
   if (loading && !consentStatus) return null;
+
+  const patientName = records.find((r) => r.patientName)?.patientName || '';
 
   return (
     <div className="space-y-6">
@@ -403,7 +412,24 @@ export default function DoctorNewPatient() {
           </div>
 
           <div className="card">
-            <h3 className="font-bold text-slate-900 mb-3">Patient Records</h3>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+              <h3 className="font-bold text-slate-900">Patient Records</h3>
+              <p className="text-xs text-slate-600">
+                {patientName ? <span className="font-medium text-slate-800">{patientName}</span> : 'Patient'}{' '}
+                <span className="font-mono">({patientId})</span>
+              </p>
+            </div>
+
+            {emergencySummary && (
+              <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-slate-800 space-y-1">
+                <div className="font-semibold text-amber-900">Allergy &amp; Emergency Summary</div>
+                <div><span className="font-medium">Allergies:</span> {emergencySummary.allergies || 'None recorded'}</div>
+                <div><span className="font-medium">Blood Group:</span> {emergencySummary.bloodGroup || '—'}</div>
+                <div><span className="font-medium">Chronic Conditions:</span> {emergencySummary.chronicConditions || '—'}</div>
+                <div><span className="font-medium">Emergency Contact:</span> {emergencySummary.emergencyContact || '—'}</div>
+              </div>
+            )}
+
             {records.length === 0 ? (
               <p className="text-sm text-slate-500 text-center py-4">
                 No records found for this patient.
