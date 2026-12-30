@@ -1,16 +1,14 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Shield,
   FileText,
-  AlertCircle,
   ArrowLeft,
   RefreshCw,
-  Stethoscope,
-  Building2,
   Search,
   Upload,
-  X
+  X,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -25,21 +23,31 @@ const getUploadUrl = (att) => (typeof att === 'string' ? att : att?.url || '');
 const getUploadLabel = (att, idx) =>
   typeof att === 'object' && att?.name ? att.name : `Report ${idx + 1}`;
 
+const emptyRecordForm = () => ({
+  diagnosis: '',
+  problems: '',
+  medications: '',
+  medicationList: [],
+  testsPerformed: '',
+  reportSummary: '',
+  reportUploads: []
+});
+
 const UploadStrip = ({ uploads = [], onRemove }) => {
   if (!uploads.length) return null;
   return (
-    <div className="flex flex-wrap gap-3 pt-1">
+    <div className="flex flex-wrap gap-2.5 pt-1">
       {uploads.map((att, idx) => {
         const url = getUploadUrl(att);
         if (!url) return null;
         return (
           <div
             key={att?.publicId || url || idx}
-            className="relative w-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-50"
+            className="relative w-24 rounded-lg overflow-hidden border border-slate-200 bg-slate-50"
           >
             <a href={url} target="_blank" rel="noreferrer" className="block">
-              <img src={url} alt={getUploadLabel(att, idx)} className="w-28 h-20 object-cover" />
-              <div className="px-2 py-1 text-[11px] text-slate-600 truncate">
+              <img src={url} alt={getUploadLabel(att, idx)} className="w-24 h-16 object-cover" />
+              <div className="px-1.5 py-0.5 text-[10px] text-slate-600 truncate">
                 {getUploadLabel(att, idx)}
               </div>
             </a>
@@ -48,7 +56,7 @@ const UploadStrip = ({ uploads = [], onRemove }) => {
                 type="button"
                 onClick={() => onRemove(idx)}
                 aria-label="Remove attachment"
-                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900"
+                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -60,116 +68,184 @@ const UploadStrip = ({ uploads = [], onRemove }) => {
   );
 };
 
-const PatientRecordCard = ({
-  record,
-  onResumeDraft,
-  canEdit,
-  isOwnRecord
-}) => {
+const RecordForm = ({
+  title,
+  value,
+  onChange,
+  onSave,
+  onCancel,
+  uploading,
+  onFilesSelected
+}) => (
+  <div className="card p-4 border-2 border-prana-200 space-y-3">
+    <h3 className="font-bold text-slate-900 text-sm">{title}</h3>
+    <input
+      className="input text-sm"
+      value={value.diagnosis}
+      onChange={(e) => onChange({ ...value, diagnosis: e.target.value })}
+      placeholder="Diagnosis *"
+    />
+    <textarea
+      className="input h-20 text-sm"
+      value={value.problems}
+      onChange={(e) => onChange({ ...value, problems: e.target.value })}
+      placeholder="Problems"
+    />
+    <MedicationEditor
+      items={value.medicationList}
+      onChange={(medicationList) => onChange({ ...value, medicationList })}
+    />
+    <input
+      className="input text-sm"
+      value={value.medications}
+      onChange={(e) => onChange({ ...value, medications: e.target.value })}
+      placeholder="Legacy Medications Note (optional)"
+    />
+    <input
+      className="input text-sm"
+      value={value.testsPerformed}
+      onChange={(e) => onChange({ ...value, testsPerformed: e.target.value })}
+      placeholder="Tests Performed"
+    />
+    <textarea
+      className="input h-20 text-sm"
+      value={value.reportSummary}
+      onChange={(e) => onChange({ ...value, reportSummary: e.target.value })}
+      placeholder="Report Summary"
+    />
+    <div className="space-y-1.5">
+      <label className="label text-xs flex items-center gap-1.5">
+        <Upload className="w-3.5 h-3.5" /> Report Images (JPG / PNG)
+      </label>
+      <input
+        type="file"
+        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+        multiple
+        disabled={uploading}
+        onChange={(e) => {
+          onFilesSelected(e.target.files);
+          e.target.value = '';
+        }}
+        className="block text-xs text-slate-600"
+      />
+      {uploading && <p className="text-xs text-slate-500">Uploading…</p>}
+      <UploadStrip
+        uploads={value.reportUploads}
+        onRemove={(idx) =>
+          onChange({
+            ...value,
+            reportUploads: (value.reportUploads || []).filter((_, i) => i !== idx)
+          })
+        }
+      />
+    </div>
+    <div className="flex gap-2 flex-wrap">
+      <button
+        type="button"
+        disabled={!value.diagnosis || uploading}
+        onClick={() => onSave(false)}
+        className="btn-primary text-xs py-2 px-4"
+      >
+        Save Record
+      </button>
+      <button
+        type="button"
+        disabled={!value.diagnosis || uploading}
+        onClick={() => onSave(true)}
+        className="btn-outline text-xs py-2 px-4"
+      >
+        Save Draft
+      </button>
+      <button type="button" onClick={onCancel} className="btn-outline text-xs py-2 px-4">
+        Cancel
+      </button>
+    </div>
+  </div>
+);
+
+const PatientRecordRow = ({ record, canEdit, onResumeDraft }) => {
+  const [open, setOpen] = useState(false);
   const docId = record.doctorId || record.docId || '—';
   const docLabel = record.doctorName ? `${record.doctorName} (${docId})` : docId;
-  const hospId = record.hospitalId || '—';
-  const hospLabel = record.hospitalName
-    ? `${record.hospitalName} (${hospId})`
-    : `Hospital ${hospId}`;
+  const hospLabel = record.hospitalName || `Hospital ${record.hospitalId || '—'}`;
+  const dateLabel = new Date(record.visitDate || record.createdAt).toLocaleDateString();
 
   return (
-    <div className="card p-4 border-l-4 border-l-prana-500 mb-3 bg-white">
-      <div className="flex items-start justify-between gap-3 mb-2">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="font-bold text-slate-900">{record.diagnosis || 'Untitled Record'}</h4>
-            {!isOwnRecord && (
-              <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                Other Doctor ({docLabel})
-              </span>
-            )}
+    <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-2 text-left min-w-0 flex-1"
+        >
+          {open ? (
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          )}
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-900 truncate">
+              {record.diagnosis || 'Untitled Record'}
+            </div>
+            <div className="text-xs text-slate-500 truncate">
+              {dateLabel} • {docLabel} • {hospLabel}
+            </div>
           </div>
-          <p className="text-xs text-slate-500 flex items-center gap-1.5">
-            <FileText className="w-3 h-3 flex-shrink-0" />
-            Recorded{' '}
-            {record.visitDate
-              ? new Date(record.visitDate).toLocaleDateString()
-              : new Date(record.createdAt).toLocaleDateString()}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
+        </button>
+        <div className="flex items-center gap-2 shrink-0">
           {canEdit && (
             <button
               type="button"
               onClick={() => onResumeDraft(record)}
-              className="btn-outline text-xs py-1 px-2.5"
+              className="btn-outline text-xs py-1 px-2"
             >
-              {record.isDraft ? 'Resume Draft' : 'Edit Record'}
+              {record.isDraft ? 'Resume' : 'Edit'}
             </button>
           )}
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-prana-50 text-prana-700 border border-prana-100 text-xs font-semibold">
+          <span className="px-2 py-0.5 rounded-full bg-prana-50 text-prana-700 border border-prana-100 text-[11px] font-semibold">
             {record.isDraft ? 'Draft' : 'Verified'}
           </span>
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-4 text-sm text-slate-600 mb-3">
-        <div className="flex items-center gap-1.5">
-          <Stethoscope className="w-4 h-4 flex-shrink-0 text-slate-400" />
-          <span className="font-medium">Doctor:</span> <span>{docLabel}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Building2 className="w-4 h-4 flex-shrink-0 text-slate-400" />
-          <span className="font-medium">Hospital:</span> <span>{hospLabel}</span>
-        </div>
-      </div>
-
-      {record.vitals && (
-        <div className="mb-2">
-          <label className="label text-xs uppercase">Vitals</label>
-          <p className="text-sm text-slate-600">{record.vitals}</p>
-        </div>
-      )}
-      {record.problems && (
-        <div className="mb-2">
-          <label className="label text-xs uppercase">Problems</label>
-          <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.problems}</p>
-        </div>
-      )}
-      {(record.medicationList?.length > 0 || record.medications) && (
-        <div className="mb-2">
-          <label className="label text-xs uppercase">Medications</label>
-          <MedicationTable medicationList={record.medicationList} legacyText={record.medications} />
-        </div>
-      )}
-      {record.testsPerformed && (
-        <div className="mb-2">
-          <label className="label text-xs uppercase">Tests Performed</label>
-          <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.testsPerformed}</p>
-        </div>
-      )}
-      {record.reportSummary && (
-        <div className="mb-2">
-          <label className="label text-xs uppercase">Report Summary</label>
-          <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.reportSummary}</p>
-        </div>
-      )}
-      {record.reportUploads?.length > 0 && (
-        <div className="mt-2">
-          <label className="label text-xs uppercase">Attachments</label>
-          <UploadStrip uploads={record.reportUploads} />
+      {open && (
+        <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 space-y-2.5 text-sm text-slate-700">
+          {record.vitals && (
+            <div>
+              <span className="text-xs font-semibold uppercase text-slate-500">Vitals: </span>
+              {record.vitals}
+            </div>
+          )}
+          {record.problems && (
+            <div>
+              <div className="text-xs font-semibold uppercase text-slate-500 mb-0.5">Problems</div>
+              <p className="whitespace-pre-wrap">{record.problems}</p>
+            </div>
+          )}
+          {(record.medicationList?.length > 0 || record.medications) && (
+            <div>
+              <div className="text-xs font-semibold uppercase text-slate-500 mb-1">Medications</div>
+              <MedicationTable medicationList={record.medicationList} legacyText={record.medications} />
+            </div>
+          )}
+          {record.testsPerformed && (
+            <div>
+              <div className="text-xs font-semibold uppercase text-slate-500 mb-0.5">Tests Performed</div>
+              <p className="whitespace-pre-wrap">{record.testsPerformed}</p>
+            </div>
+          )}
+          {record.reportSummary && (
+            <div>
+              <div className="text-xs font-semibold uppercase text-slate-500 mb-0.5">Report Summary</div>
+              <p className="whitespace-pre-wrap">{record.reportSummary}</p>
+            </div>
+          )}
+          {record.reportUploads?.length > 0 && <UploadStrip uploads={record.reportUploads} />}
         </div>
       )}
     </div>
   );
 };
-
-const emptyRecordForm = () => ({
-  diagnosis: '',
-  problems: '',
-  medications: '',
-  medicationList: [],
-  testsPerformed: '',
-  reportSummary: '',
-  reportUploads: []
-});
 
 export default function DoctorPreviousPatients() {
   const { user } = useAuth();
@@ -178,11 +254,15 @@ export default function DoctorPreviousPatients() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [uploadingTarget, setUploadingTarget] = useState(null); // 'create' | 'edit' | null
+  const [uploadingTarget, setUploadingTarget] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const [tab, setTab] = useState('active'); // active | expired | revoked | all
+  const [expandedPatients, setExpandedPatients] = useState(() => new Set());
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [hospitalFilter, setHospitalFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+
   const [editingDraft, setEditingDraft] = useState(null);
   const [creatingForPatientId, setCreatingForPatientId] = useState(null);
   const [newRecord, setNewRecord] = useState(emptyRecordForm);
@@ -199,10 +279,7 @@ export default function DoctorPreviousPatients() {
         consentsAPI.list(),
         recordsAPI.list()
       ]);
-      const doctorConsents = (consentRes.consents || []).filter(
-        (c) => c.doctorId === user?.docId
-      );
-      setConsents(doctorConsents);
+      setConsents((consentRes.consents || []).filter((c) => c.doctorId === user?.docId));
       setRecords(recordRes.records || []);
     } catch (err) {
       setError(err.message || 'Failed to load patient records');
@@ -227,8 +304,7 @@ export default function DoctorPreviousPatients() {
     if (ownerId !== user?.docId) return false;
     if (record.consentId) return record.consentId === activeConsent._id;
     const grantedAt = activeConsent.updatedAt || activeConsent.createdAt;
-    if (!grantedAt) return false;
-    return new Date(record.createdAt) >= new Date(grantedAt);
+    return grantedAt ? new Date(record.createdAt) >= new Date(grantedAt) : false;
   };
 
   const cleanMedications = (list) =>
@@ -239,11 +315,7 @@ export default function DoctorPreviousPatients() {
     if (!picked.length || !patientId) return;
 
     const valid = picked.filter(isAllowedReportImage);
-    if (valid.length !== picked.length) {
-      setError('Only JPG and PNG images are allowed.');
-    } else {
-      setError('');
-    }
+    setError(valid.length !== picked.length ? 'Only JPG and PNG images are allowed.' : '');
     if (!valid.length) return;
 
     setUploadingTarget(target);
@@ -253,19 +325,15 @@ export default function DoctorPreviousPatients() {
       );
       const res = await recordsAPI.uploadImages(patientId, compressed);
       const uploaded = res?.uploads || [];
-
       if (target === 'create') {
-        setNewRecord((prev) => ({
-          ...prev,
-          reportUploads: [...(prev.reportUploads || []), ...uploaded]
-        }));
+        setNewRecord((prev) => ({ ...prev, reportUploads: [...prev.reportUploads, ...uploaded] }));
       } else if (target === 'edit') {
         setEditingDraft((prev) =>
-          prev ? { ...prev, reportUploads: [...(prev.reportUploads || []), ...uploaded] } : prev
+          prev ? { ...prev, reportUploads: [...prev.reportUploads, ...uploaded] } : prev
         );
       }
     } catch (err) {
-      setError(err.message || 'Failed to compress or upload images');
+      setError(err.message || 'Failed to upload images');
     } finally {
       setUploadingTarget(null);
     }
@@ -290,13 +358,8 @@ export default function DoctorPreviousPatients() {
     if (!editingDraft) return;
     try {
       await recordsAPI.update(editingDraft._id, {
-        diagnosis: editingDraft.diagnosis,
-        problems: editingDraft.problems,
-        medications: editingDraft.medications,
+        ...editingDraft,
         medicationList: cleanMedications(editingDraft.medicationList),
-        testsPerformed: editingDraft.testsPerformed,
-        reportSummary: editingDraft.reportSummary,
-        reportUploads: editingDraft.reportUploads || [],
         isDraft
       });
       setEditingDraft(null);
@@ -304,12 +367,6 @@ export default function DoctorPreviousPatients() {
     } catch (err) {
       setError(err.message || 'Failed to update record');
     }
-  };
-
-  const handleStartNewRecord = (patientId) => {
-    setEditingDraft(null);
-    setCreatingForPatientId(patientId);
-    setNewRecord(emptyRecordForm());
   };
 
   const handleCreateRecord = async (isDraft) => {
@@ -325,13 +382,8 @@ export default function DoctorPreviousPatients() {
       await recordsAPI.create({
         patientId: creatingForPatientId,
         consentId: activeConsent?._id,
-        diagnosis: newRecord.diagnosis,
-        problems: newRecord.problems,
-        medications: newRecord.medications,
+        ...newRecord,
         medicationList: cleanMedications(newRecord.medicationList),
-        testsPerformed: newRecord.testsPerformed,
-        reportSummary: newRecord.reportSummary,
-        reportUploads: newRecord.reportUploads || [],
         isDraft
       });
       setCreatingForPatientId(null);
@@ -354,244 +406,127 @@ export default function DoctorPreviousPatients() {
   const hospitals = useMemo(() => {
     const map = new Map();
     records.forEach((r) => {
-      if (!r.hospitalId) return;
-      if (!map.has(r.hospitalId)) {
-        map.set(
-          r.hospitalId,
-          r.hospitalName ? `${r.hospitalName} (${r.hospitalId})` : `Hospital ${r.hospitalId}`
-        );
+      if (r.hospitalId && !map.has(r.hospitalId)) {
+        map.set(r.hospitalId, r.hospitalName ? `${r.hospitalName} (${r.hospitalId})` : r.hospitalId);
       }
     });
     return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
   }, [records]);
 
-  const hasActiveRecordFilter =
-    diagnosisSearch.trim().length > 0 || hospitalFilter !== 'all' || statusFilter !== 'all';
+  const patientEntries = useMemo(() => {
+    const byPatient = new Map();
+    consents.forEach((c) => {
+      if (!byPatient.has(c.patientId)) byPatient.set(c.patientId, { consents: [], name: '' });
+      const entry = byPatient.get(c.patientId);
+      entry.consents.push(c);
+      if (c.patientName) entry.name = c.patientName;
+    });
+    records.forEach((r) => {
+      if (!byPatient.has(r.patientId)) byPatient.set(r.patientId, { consents: [], name: '' });
+      const entry = byPatient.get(r.patientId);
+      if (r.patientName) entry.name = r.patientName;
+    });
 
-  const filterPatientRecords = (patientId) => {
     const q = diagnosisSearch.trim().toLowerCase();
-    return records.filter((r) => {
-      if (r.patientId !== patientId) return false;
-      if (hospitalFilter !== 'all' && r.hospitalId !== hospitalFilter) return false;
-      if (statusFilter === 'draft' && !r.isDraft) return false;
-      if (statusFilter === 'verified' && r.isDraft) return false;
-      if (q && !(r.diagnosis || '').toLowerCase().includes(q)) return false;
-      return true;
+    return Array.from(byPatient.entries()).map(([patientId, { consents: pcs, name }]) => {
+      const active = pcs.find((c) => c.status === 'approved' && !isRevoked(c) && !isExpired(c));
+      const revoked = pcs.find((c) => isRevoked(c));
+      const expired = pcs.find((c) => isExpired(c));
+      const category = active ? 'active' : expired ? 'expired' : revoked ? 'revoked' : 'none';
+
+      const patientRecords = records.filter((r) => {
+        if (r.patientId !== patientId) return false;
+        if (hospitalFilter !== 'all' && r.hospitalId !== hospitalFilter) return false;
+        if (statusFilter === 'draft' && !r.isDraft) return false;
+        if (statusFilter === 'verified' && r.isDraft) return false;
+        if (q && !(r.diagnosis || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      return { patientId, name, active, category, patientRecords };
+    });
+  }, [consents, records, diagnosisSearch, hospitalFilter, statusFilter]);
+
+  const counts = {
+    active: patientEntries.filter((p) => p.category === 'active').length,
+    expired: patientEntries.filter((p) => p.category === 'expired').length,
+    revoked: patientEntries.filter((p) => p.category === 'revoked' || p.category === 'none').length
+  };
+
+  const visiblePatients = useMemo(() => {
+    if (tab === 'all') return patientEntries;
+    if (tab === 'revoked') {
+      return patientEntries.filter((p) => p.category === 'revoked' || p.category === 'none');
+    }
+    return patientEntries.filter((p) => p.category === tab);
+  }, [patientEntries, tab]);
+
+  const togglePatient = (pid) => {
+    setExpandedPatients((prev) => {
+      const next = new Set(prev);
+      if (next.has(pid)) next.delete(pid);
+      else next.add(pid);
+      return next;
     });
   };
 
   if (loading) return null;
 
-  const patientMap = new Map();
-  consents.forEach((c) => {
-    if (!patientMap.has(c.patientId)) patientMap.set(c.patientId, []);
-    patientMap.get(c.patientId).push(c);
-  });
-  records.forEach((r) => {
-    if (!patientMap.has(r.patientId)) patientMap.set(r.patientId, []);
-  });
-
-  const patientNameMap = new Map();
-  consents.forEach((c) => {
-    if (c.patientId && c.patientName && !patientNameMap.has(c.patientId)) {
-      patientNameMap.set(c.patientId, c.patientName);
-    }
-  });
-  records.forEach((r) => {
-    if (r.patientId && r.patientName && !patientNameMap.has(r.patientId)) {
-      patientNameMap.set(r.patientId, r.patientName);
-    }
-  });
-
-  const activeConsentPatients = [];
-  const expiredConsentPatients = [];
-  const revokedOrNoConsentPatients = [];
-
-  Array.from(patientMap.entries()).forEach(([patientId, patientConsents]) => {
-    const active = patientConsents.find(
-      (c) => c.status === 'approved' && !isRevoked(c) && !isExpired(c)
-    );
-    const revoked = patientConsents.find((c) => isRevoked(c));
-    const expired = patientConsents.find((c) => isExpired(c));
-    const patientRecords = filterPatientRecords(patientId);
-
-    const category = active ? 'active' : expired ? 'expired' : revoked ? 'revoked' : 'none';
-    const entry = { patientId, active, expired, revoked, patientRecords, category };
-
-    if (category === 'active') activeConsentPatients.push(entry);
-    else if (category === 'expired') expiredConsentPatients.push(entry);
-    else revokedOrNoConsentPatients.push(entry);
-  });
-
-  const renderPatientCard = ({ patientId, active, patientRecords, category }) => {
-    const isActive = category === 'active';
-    const isExpiredConsent = category === 'expired';
-    const isRevokedConsent = category === 'revoked';
-    const patientHeading = formatPatientHeading(patientId, patientNameMap.get(patientId));
-
-    return (
-      <div key={patientId} className="card p-5 space-y-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <h3 className="font-bold text-slate-900">{patientHeading}</h3>
-            <p className="text-xs text-slate-600">
-              {patientRecords.length} record(s) shown
-            </p>
-          </div>
-          <span
-            className={
-              isActive
-                ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-prana-50 text-prana-700 border-prana-100'
-                : isExpiredConsent
-                  ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-yellow-50 text-yellow-700 border-yellow-200'
-                  : isRevokedConsent
-                    ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-red-50 text-red-700 border-red-100'
-                    : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-slate-50 text-slate-700 border-slate-100'
-            }
-          >
-            {isActive
-              ? `Active (${timeRemaining(active)})`
-              : isExpiredConsent
-                ? 'Expired (24h elapsed)'
-                : isRevokedConsent
-                  ? 'Revoked'
-                  : 'No Consent'}
-          </span>
-        </div>
-
-        {isActive && (
-          <>
-            <EmergencySummaryCard patientId={patientId} readOnly />
-
-            <div className="p-4 rounded-lg bg-prana-50 border border-prana-100">
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div className="flex items-start gap-3">
-                  <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">Active Consent</h4>
-                    <p className="text-sm text-slate-600 mt-1">
-                      You have {timeRemaining(active)} remaining. Only records from the current consent can be edited.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleStartNewRecord(patientId)}
-                  className="btn-primary text-xs py-1.5 px-3"
-                >
-                  {patientRecords.length === 0 ? 'Enter Record' : 'New Visit Record'}
-                </button>
-              </div>
-              {patientRecords.length > 0 ? (
-                patientRecords.map((r) => (
-                  <PatientRecordCard
-                    key={r._id}
-                    record={r}
-                    isOwnRecord={(r.doctorId || r.docId) === user?.docId}
-                    canEdit={isRecordInCurrentConsent(r, active)}
-                    onResumeDraft={handleResumeDraft}
-                  />
-                ))
-              ) : (
-                <p className="text-sm text-slate-500 text-center py-3">
-                  {hasActiveRecordFilter
-                    ? 'No records match your diagnosis filter.'
-                    : 'No records yet. Click Enter Record to add visit details.'}
-                </p>
-              )}
-            </div>
-          </>
-        )}
-
-        {isExpiredConsent && (
-          <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200">
-            <div className="flex items-start gap-3 mb-3">
-              <AlertCircle className="w-4 h-4 text-yellow-700 mt-0.5" />
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm">Consent Expired</h4>
-                <p className="text-sm text-slate-600 mt-1">
-                  Read-only view of prior entries; request new consent to edit.
-                </p>
-              </div>
-            </div>
-            {patientRecords.map((r) => (
-              <PatientRecordCard
-                key={r._id}
-                record={r}
-                isOwnRecord={(r.doctorId || r.docId) === user?.docId}
-                canEdit={false}
-                onResumeDraft={handleResumeDraft}
-              />
-            ))}
-          </div>
-        )}
-
-        {(isRevokedConsent || (!isActive && !isExpiredConsent)) && (
-          <div className="p-4 rounded-lg bg-slate-50 border border-slate-200">
-            <div className="flex items-start gap-3 mb-3">
-              <FileText className="w-4 h-4 text-slate-600 mt-0.5" />
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm">
-                  {isRevokedConsent ? 'Consent Revoked' : 'Consent Not Given'}
-                </h4>
-                <p className="text-sm text-slate-600 mt-1">
-                  Use the New Patient tab to request consent again.
-                </p>
-              </div>
-            </div>
-            {patientRecords.map((r) => (
-              <PatientRecordCard
-                key={r._id}
-                record={r}
-                isOwnRecord={(r.doctorId || r.docId) === user?.docId}
-                canEdit={false}
-                onResumeDraft={handleResumeDraft}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">Previous Patients</h2>
-          <p className="text-slate-600 mt-1">
-            View and manage records for patients you have treated or hold consent with.
+          <p className="text-slate-600 text-sm mt-0.5">
+            Select a patient to view records or log a visit.
           </p>
         </div>
         <div className="flex gap-2">
-          <button
-            onClick={() => navigate('/dashboard/doctor')}
-            className="btn-outline text-sm py-1.5 px-3"
-          >
+          <button onClick={() => navigate('/dashboard/doctor')} className="btn-outline text-sm py-1.5 px-3">
             <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
           </button>
-          <button
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="btn-outline text-sm py-1.5 px-3"
-          >
-            {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5" />}
+          <button onClick={handleRefresh} disabled={refreshing} className="btn-outline text-sm py-1.5 px-3">
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
-      <div className="card p-4 grid sm:grid-cols-3 gap-3">
-        <div className="relative sm:col-span-1">
+      {/* Consent group tabs */}
+      <div className="flex gap-1.5 flex-wrap">
+        {[
+          { id: 'active', label: `Active (${counts.active})` },
+          { id: 'expired', label: `Expired (${counts.expired})` },
+          { id: 'revoked', label: `Revoked / None (${counts.revoked})` },
+          { id: 'all', label: `All (${patientEntries.length})` }
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={
+              tab === t.id
+                ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-prana-600 text-white'
+                : 'px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+            }
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Compact filters */}
+      <div className="card p-3 grid sm:grid-cols-3 gap-2.5">
+        <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
-            className="input pl-9 text-sm"
-            placeholder="Filter by diagnosis name..."
+            className="input pl-9 text-sm py-1.5"
+            placeholder="Search diagnosis..."
             value={diagnosisSearch}
             onChange={(e) => setDiagnosisSearch(e.target.value)}
           />
         </div>
         <select
-          className="input text-sm"
+          className="input text-sm py-1.5"
           value={hospitalFilter}
           onChange={(e) => setHospitalFilter(e.target.value)}
         >
@@ -601,13 +536,13 @@ export default function DoctorPreviousPatients() {
           ))}
         </select>
         <select
-          className="input text-sm"
+          className="input text-sm py-1.5"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
           <option value="all">All Records</option>
-          <option value="verified">Verified Only</option>
-          <option value="draft">Drafts Only</option>
+          <option value="verified">Verified</option>
+          <option value="draft">Drafts</option>
         </select>
       </div>
 
@@ -618,234 +553,121 @@ export default function DoctorPreviousPatients() {
       )}
 
       {creatingForPatientId && (
-        <div className="card p-5 border-2 border-prana-200 space-y-3">
-          <h3 className="font-bold text-slate-900">
-            Enter Record — {formatPatientHeading(creatingForPatientId, patientNameMap.get(creatingForPatientId))}
-          </h3>
-          <input
-            className="input"
-            value={newRecord.diagnosis}
-            onChange={(e) => setNewRecord({ ...newRecord, diagnosis: e.target.value })}
-            placeholder="Diagnosis"
-          />
-          <textarea
-            className="input h-20"
-            value={newRecord.problems}
-            onChange={(e) => setNewRecord({ ...newRecord, problems: e.target.value })}
-            placeholder="Problems"
-          />
-          <MedicationEditor
-            items={newRecord.medicationList}
-            onChange={(medicationList) => setNewRecord({ ...newRecord, medicationList })}
-          />
-          <input
-            className="input"
-            value={newRecord.medications}
-            onChange={(e) => setNewRecord({ ...newRecord, medications: e.target.value })}
-            placeholder="Legacy Medications Note (optional)"
-          />
-          <input
-            className="input"
-            value={newRecord.testsPerformed}
-            onChange={(e) => setNewRecord({ ...newRecord, testsPerformed: e.target.value })}
-            placeholder="Tests Performed"
-          />
-          <textarea
-            className="input h-20"
-            value={newRecord.reportSummary}
-            onChange={(e) => setNewRecord({ ...newRecord, reportSummary: e.target.value })}
-            placeholder="Report Summary"
-          />
-          <div className="space-y-2">
-            <label className="label flex items-center gap-1.5">
-              <Upload className="w-4 h-4" />
-              Report Images (JPG / PNG only, auto-compressed)
-            </label>
-            <input
-              type="file"
-              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-              multiple
-              disabled={uploadingTarget === 'create'}
-              onChange={(e) => {
-                handleImageUpload(e.target.files, 'create', creatingForPatientId);
-                e.target.value = '';
-              }}
-              className="block text-sm text-slate-600"
-            />
-            {uploadingTarget === 'create' && (
-              <p className="text-xs text-slate-500">Compressing and uploading images…</p>
-            )}
-            <UploadStrip
-              uploads={newRecord.reportUploads}
-              onRemove={(idx) =>
-                setNewRecord((prev) => ({
-                  ...prev,
-                  reportUploads: prev.reportUploads.filter((_, i) => i !== idx)
-                }))
-              }
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={!newRecord.diagnosis || uploadingTarget === 'create'}
-              onClick={() => handleCreateRecord(false)}
-              className="btn-primary text-sm py-2 px-4"
-            >
-              Save Record
-            </button>
-            <button
-              type="button"
-              disabled={!newRecord.diagnosis || uploadingTarget === 'create'}
-              onClick={() => handleCreateRecord(true)}
-              className="btn-outline text-sm py-2 px-4"
-            >
-              Save Draft
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreatingForPatientId(null)}
-              className="btn-outline text-sm py-2 px-4"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+        <RecordForm
+          title={`New Record — ${formatPatientHeading(creatingForPatientId, patientEntries.find((p) => p.patientId === creatingForPatientId)?.name)}`}
+          value={newRecord}
+          onChange={setNewRecord}
+          onSave={handleCreateRecord}
+          onCancel={() => setCreatingForPatientId(null)}
+          uploading={uploadingTarget === 'create'}
+          onFilesSelected={(files) => handleImageUpload(files, 'create', creatingForPatientId)}
+        />
       )}
 
       {editingDraft && (
-        <div className="card p-5 border-2 border-prana-200 space-y-3">
-          <h3 className="font-bold text-slate-900">
-            Edit Record — {formatPatientHeading(editingDraft.patientId, patientNameMap.get(editingDraft.patientId))}
-          </h3>
-          <input
-            className="input"
-            value={editingDraft.diagnosis}
-            onChange={(e) => setEditingDraft({ ...editingDraft, diagnosis: e.target.value })}
-            placeholder="Diagnosis"
-          />
-          <textarea
-            className="input h-20"
-            value={editingDraft.problems}
-            onChange={(e) => setEditingDraft({ ...editingDraft, problems: e.target.value })}
-            placeholder="Problems"
-          />
-          <MedicationEditor
-            items={editingDraft.medicationList}
-            onChange={(medicationList) => setEditingDraft({ ...editingDraft, medicationList })}
-          />
-          <input
-            className="input"
-            value={editingDraft.medications}
-            onChange={(e) => setEditingDraft({ ...editingDraft, medications: e.target.value })}
-            placeholder="Legacy Medications Note (optional)"
-          />
-          <input
-            className="input"
-            value={editingDraft.testsPerformed}
-            onChange={(e) => setEditingDraft({ ...editingDraft, testsPerformed: e.target.value })}
-            placeholder="Tests Performed"
-          />
-          <textarea
-            className="input h-20"
-            value={editingDraft.reportSummary}
-            onChange={(e) => setEditingDraft({ ...editingDraft, reportSummary: e.target.value })}
-            placeholder="Report Summary"
-          />
-          <div className="space-y-2">
-            <label className="label flex items-center gap-1.5">
-              <Upload className="w-4 h-4" />
-              Report Images (JPG / PNG only, auto-compressed)
-            </label>
-            <input
-              type="file"
-              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
-              multiple
-              disabled={uploadingTarget === 'edit'}
-              onChange={(e) => {
-                handleImageUpload(e.target.files, 'edit', editingDraft.patientId);
-                e.target.value = '';
-              }}
-              className="block text-sm text-slate-600"
-            />
-            {uploadingTarget === 'edit' && (
-              <p className="text-xs text-slate-500">Compressing and uploading images…</p>
-            )}
-            <UploadStrip
-              uploads={editingDraft.reportUploads}
-              onRemove={(idx) =>
-                setEditingDraft((prev) =>
-                  prev
-                    ? {
-                        ...prev,
-                        reportUploads: prev.reportUploads.filter((_, i) => i !== idx)
-                      }
-                    : prev
-                )
-              }
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={uploadingTarget === 'edit'}
-              onClick={() => handleSaveDraftUpdate(false)}
-              className="btn-primary text-sm py-2 px-4"
-            >
-              Save Record
-            </button>
-            <button
-              type="button"
-              disabled={uploadingTarget === 'edit'}
-              onClick={() => handleSaveDraftUpdate(true)}
-              className="btn-outline text-sm py-2 px-4"
-            >
-              Save Draft
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditingDraft(null)}
-              className="btn-outline text-sm py-2 px-4"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+        <RecordForm
+          title={`Edit Record — ${formatPatientHeading(editingDraft.patientId, patientEntries.find((p) => p.patientId === editingDraft.patientId)?.name)}`}
+          value={editingDraft}
+          onChange={setEditingDraft}
+          onSave={handleSaveDraftUpdate}
+          onCancel={() => setEditingDraft(null)}
+          uploading={uploadingTarget === 'edit'}
+          onFilesSelected={(files) => handleImageUpload(files, 'edit', editingDraft.patientId)}
+        />
       )}
 
-      <div className="space-y-8">
-        <section className="space-y-4">
-          <h3 className="text-lg font-bold text-slate-900">
-            Active Consent (Within 24h) ({activeConsentPatients.length})
-          </h3>
-          {activeConsentPatients.length > 0 ? (
-            activeConsentPatients.map(renderPatientCard)
-          ) : (
-            <p className="text-sm text-slate-500">No patients with active consent.</p>
-          )}
-        </section>
+      <div className="space-y-2.5">
+        {visiblePatients.length === 0 ? (
+          <div className="card p-6 text-center text-sm text-slate-500">
+            <FileText className="w-8 h-8 mx-auto mb-2 opacity-25" />
+            No patients in this view.
+          </div>
+        ) : (
+          visiblePatients.map(({ patientId, name, active, category, patientRecords }) => {
+            const isOpen = expandedPatients.has(patientId);
+            const isActive = category === 'active';
+            const badgeClass = isActive
+              ? 'bg-prana-50 text-prana-700 border-prana-100'
+              : category === 'expired'
+                ? 'bg-yellow-50 text-yellow-700 border-yellow-200'
+                : 'bg-slate-100 text-slate-600 border-slate-200';
+            const badgeText = isActive
+              ? `Active (${timeRemaining(active)})`
+              : category === 'expired'
+                ? 'Expired'
+                : category === 'revoked'
+                  ? 'Revoked'
+                  : 'No Consent';
 
-        <section className="space-y-4">
-          <h3 className="text-lg font-bold text-slate-900">
-            Expired Consent ({expiredConsentPatients.length})
-          </h3>
-          {expiredConsentPatients.length > 0 ? (
-            expiredConsentPatients.map(renderPatientCard)
-          ) : (
-            <p className="text-sm text-slate-500">No patients with expired consent.</p>
-          )}
-        </section>
+            return (
+              <div key={patientId} className="card p-0 overflow-hidden">
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => togglePatient(patientId)}
+                    className="flex items-center gap-2.5 text-left min-w-0 flex-1"
+                  >
+                    {isOpen ? (
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 text-sm truncate">
+                        {formatPatientHeading(patientId, name)}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {patientRecords.length} record{patientRecords.length === 1 ? '' : 's'}
+                      </div>
+                    </div>
+                  </button>
 
-        <section className="space-y-4">
-          <h3 className="text-lg font-bold text-slate-900">
-            Revoked / No Active Consent ({revokedOrNoConsentPatients.length})
-          </h3>
-          {revokedOrNoConsentPatients.length > 0 ? (
-            revokedOrNoConsentPatients.map(renderPatientCard)
-          ) : (
-            <p className="text-sm text-slate-500">No patients in this category.</p>
-          )}
-        </section>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isActive && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingDraft(null);
+                          setCreatingForPatientId(patientId);
+                          setNewRecord(emptyRecordForm());
+                        }}
+                        className="btn-primary text-xs py-1 px-2.5"
+                      >
+                        + Visit
+                      </button>
+                    )}
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}`}>
+                      {badgeText}
+                    </span>
+                  </div>
+                </div>
+
+                {isOpen && (
+                  <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/40 space-y-3">
+                    {isActive && <EmergencySummaryCard patientId={patientId} readOnly />}
+
+                    {patientRecords.length === 0 ? (
+                      <p className="text-xs text-slate-500 text-center py-3">
+                        No matching records for this patient.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {patientRecords.map((r) => (
+                          <PatientRecordRow
+                            key={r._id}
+                            record={r}
+                            canEdit={isActive && isRecordInCurrentConsent(r, active)}
+                            onResumeDraft={handleResumeDraft}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );

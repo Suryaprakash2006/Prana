@@ -8,7 +8,9 @@ import {
   ArrowLeft,
   HeartPulse,
   FileText,
-  Shield
+  Shield,
+  Search,
+  ArrowUpDown
 } from 'lucide-react';
 import { consentsAPI, auditAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -74,8 +76,20 @@ export default function PatientConsentManager() {
   const [refreshing, setRefreshing] = useState(false);
   const [granting, setGranting] = useState(false);
   const [revoking, setRevoking] = useState(new Set());
+  const [activeSection, setActiveSection] = useState('all'); // all | pending | active | history | audit
+
   const [logFilter, setLogFilter] = useState('all'); // all | emergency | records | consents
   const [roleFilter, setRoleFilter] = useState('doctor'); // all | patient | doctor | hospital
+  const [logQuery, setLogQuery] = useState('');
+  const [groupBurstLogs, setGroupBurstLogs] = useState(true);
+  const [showAllLogs, setShowAllLogs] = useState(false);
+
+  // Expired & Revoked controls
+  const [historyFilter, setHistoryFilter] = useState('all'); // all | revoked | expired
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [historySort, setHistorySort] = useState('newest'); // newest | oldest
+  const [dedupeHistory, setDedupeHistory] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -141,6 +155,57 @@ export default function PatientConsentManager() {
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   };
 
+  const pendingConsents = consents.filter((c) => c.status === 'pending');
+  const activeConsents = consents.filter((c) => c.status === 'approved' && !isExpired(c));
+
+  const inactiveConsents = useMemo(() => {
+    return consents
+      .filter((c) => c.status === 'revoked' || c.status === 'expired' || isExpired(c))
+      .map((c) => ({
+        ...c,
+        effectiveStatus: c.status === 'revoked' ? 'revoked' : 'expired',
+        effectiveDate:
+          c.status === 'revoked'
+            ? c.revokedAt || c.updatedAt || c.createdAt
+            : c.expiresAt || c.updatedAt || c.createdAt
+      }));
+  }, [consents]);
+
+  const revokedCount = inactiveConsents.filter((c) => c.effectiveStatus === 'revoked').length;
+  const expiredCount = inactiveConsents.filter((c) => c.effectiveStatus === 'expired').length;
+
+  const filteredInactiveConsents = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    let list = inactiveConsents.filter((c) => {
+      if (historyFilter !== 'all' && c.effectiveStatus !== historyFilter) return false;
+      if (!q) return true;
+      const haystack = `${c.doctorName || ''} ${c.doctorId || ''} ${c.hospitalName || ''} ${c.hospitalId || ''}`.toLowerCase();
+      return haystack.includes(q);
+    });
+
+    list.sort((a, b) => {
+      const ta = new Date(a.effectiveDate || 0).getTime();
+      const tb = new Date(b.effectiveDate || 0).getTime();
+      return historySort === 'newest' ? tb - ta : ta - tb;
+    });
+
+    if (dedupeHistory) {
+      const seen = new Set();
+      list = list.filter((c) => {
+        const key = `${c.doctorId || c.hospitalId || ''}-${c.effectiveStatus}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    return list;
+  }, [inactiveConsents, historyFilter, historyQuery, historySort, dedupeHistory]);
+
+  const visibleInactiveConsents = showAllHistory
+    ? filteredInactiveConsents
+    : filteredInactiveConsents.slice(0, 5);
+
   const filteredLogs = useMemo(() => {
     return auditLogs.filter((l) => {
       const meta = getActionMeta(l.action);
@@ -150,12 +215,55 @@ export default function PatientConsentManager() {
     });
   }, [auditLogs, logFilter, roleFilter]);
 
+  const displayLogs = useMemo(() => {
+    const q = logQuery.trim().toLowerCase();
+
+    const base = filteredLogs.filter((l) => {
+      if (!q) return true;
+      const meta = getActionMeta(l.action);
+      const hay = `${meta.label} ${l.actorLabel || ''} ${l.actorId || ''} ${l.hospitalName || ''} ${l.details || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (!groupBurstLogs) {
+      return base.map((l) => ({ ...l, count: 1 }));
+    }
+
+    const grouped = [];
+    for (const log of base) {
+      const prev = grouped[grouped.length - 1];
+      const sameKey =
+        prev &&
+        prev.action === log.action &&
+        prev.actorId === log.actorId &&
+        prev.targetId === log.targetId &&
+        Math.abs(new Date(prev.createdAt) - new Date(log.createdAt)) <= 60_000;
+
+      if (sameKey) {
+        prev.count += 1;
+      } else {
+        grouped.push({ ...log, count: 1 });
+      }
+    }
+    return grouped;
+  }, [filteredLogs, logQuery, groupBurstLogs]);
+
+  const visibleLogs = showAllLogs ? displayLogs : displayLogs.slice(0, 6);
+
   if (loading) return null;
 
-  const pendingConsents = consents.filter((c) => c.status === 'pending');
-  const activeConsents = consents.filter((c) => c.status === 'approved' && !isExpired(c));
-  const expiredConsents = consents.filter((c) => c.status === 'expired' || isExpired(c));
-  const revokedConsents = consents.filter((c) => c.status === 'revoked');
+  const sections = [
+    { id: 'all', label: 'All' },
+    { id: 'pending', label: `Pending (${pendingConsents.length})` },
+    { id: 'active', label: `Active (${activeConsents.length})` },
+    { id: 'history', label: `Expired & Revoked (${inactiveConsents.length})` },
+    { id: 'audit', label: `Access History (${auditLogs.length})` }
+  ];
+
+  const showPending = activeSection === 'all' || activeSection === 'pending';
+  const showActive = activeSection === 'all' || activeSection === 'active';
+  const showHistory = activeSection === 'all' || activeSection === 'history';
+  const showAudit = activeSection === 'all' || activeSection === 'audit';
 
   const renderPendingItem = (c) => (
     <div key={c._id} className="card p-4 border-l-4 border-l-yellow-500">
@@ -226,75 +334,81 @@ export default function PatientConsentManager() {
     </div>
   );
 
-  const renderExpiredItem = (c) => (
-    <div key={c._id} className="card p-4 border-l-4 border-l-slate-500">
-      <div className="flex items-start justify-between mb-2">
-        <div>
-          <h4 className="font-bold text-slate-900">{formatConsentParty(c)}</h4>
-          <p className="text-xs text-slate-500">
+  const renderInactiveItem = (c) => {
+    const isRevoked = c.effectiveStatus === 'revoked';
+    const dateText = c.effectiveDate ? new Date(c.effectiveDate).toLocaleDateString() : 'recently';
+    return (
+      <div
+        key={c._id}
+        className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border border-slate-200 bg-white border-l-4 border-l-slate-400"
+      >
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-slate-900 truncate">
+            {formatConsentParty(c)}
+          </div>
+          <div className="text-xs text-slate-500 truncate">
             {c.hospitalName ? `${c.hospitalName} • ` : ''}
-            Status: {c.status === 'expired' ? 'Expired' : 'Revoked'}
-          </p>
+            {isRevoked ? `Revoked ${dateText}` : `Expired ${dateText}`}
+          </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-red-50 text-red-700 border-red-100">
-          {c.status}
+        <span
+          className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+            isRevoked
+              ? 'bg-red-50 text-red-700 border-red-100'
+              : 'bg-slate-100 text-slate-600 border-slate-200'
+          }`}
+        >
+          {c.effectiveStatus}
         </span>
       </div>
-      <p className="text-sm text-slate-600">
-        {c.status === 'revoked'
-          ? `Revoked ${c.revokedAt ? new Date(c.revokedAt).toLocaleDateString() : 'recently'}`
-          : `Expired ${c.expiresAt ? new Date(c.expiresAt).toLocaleDateString() : 'recently'}`}
-      </p>
-    </div>
-  );
+    );
+  };
 
   const renderAuditItem = (l) => {
     const meta = getActionMeta(l.action);
     const Icon = meta.Icon;
     const actorDisplay = l.actorLabel || `${l.actorType} ${l.actorId}`;
-    const isEmergency = meta.category === 'emergency';
 
     return (
       <div
         key={l._id || `${l.action}-${l.createdAt}-${l.actorId}`}
-        className={`card p-3.5 border-l-4 ${meta.borderClass} space-y-1.5`}
+        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 border-l-4 ${meta.borderClass}`}
       >
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${meta.badgeClass}`}>
-              <Icon className="w-3.5 h-3.5" />
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${meta.badgeClass}`}
+            >
+              <Icon className="w-3 h-3" />
               {meta.label}
             </span>
-            {isEmergency && (
-              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800">
-                Emergency Alert
+            {l.count > 1 && (
+              <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-semibold">
+                ×{l.count}
+              </span>
+            )}
+            {meta.category === 'emergency' && (
+              <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800">
+                Alert
               </span>
             )}
             {l.method && (
-              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">
-                via {l.method}
-              </span>
+              <span className="text-[11px] text-slate-400">via {l.method}</span>
             )}
           </div>
-          <span className="text-xs text-slate-400">
-            {new Date(l.createdAt).toLocaleString()}
-          </span>
+          <p className="text-xs text-slate-700 truncate">
+            <span className="font-medium text-slate-900">{actorDisplay}</span>
+            {l.hospitalName && l.actorType === 'doctor' && (
+              <span className="text-slate-500"> • {l.hospitalName}</span>
+            )}
+            {l.targetPatientName && l.targetId === user?.patientId && (
+              <span className="text-slate-400"> • {l.targetPatientName}</span>
+            )}
+          </p>
         </div>
-
-        <p className="text-sm text-slate-800 font-medium">
-          <span className="capitalize text-slate-500 mr-1">{l.actorType}:</span>
-          {actorDisplay}
-          {l.hospitalName && l.actorType === 'doctor' && (
-            <span className="text-xs text-slate-500 ml-2">• {l.hospitalName}</span>
-          )}
-        </p>
-
-        <p className="text-xs text-slate-500">
-          {l.details || ''}
-          {l.targetPatientName && l.targetId === user?.patientId
-            ? ` (${l.targetPatientName})`
-            : ''}
-        </p>
+        <span className="shrink-0 text-[11px] text-slate-400 whitespace-nowrap">
+          {new Date(l.createdAt).toLocaleString()}
+        </span>
       </div>
     );
   };
@@ -325,94 +439,240 @@ export default function PatientConsentManager() {
         </div>
       </div>
 
+      {/* Section switcher */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {sections.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setActiveSection(s.id)}
+            className={
+              activeSection === s.id
+                ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-prana-600 text-white'
+                : 'px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
+            }
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      <div className="card">
-        <h3 className="font-bold text-slate-900 mb-3">Pending Requests</h3>
-        <p className="text-sm text-slate-600 mb-3">
-          Doctors have requested access to your records. Approve or reject below.
-        </p>
-        {pendingConsents.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-4">
-            No pending consent requests.
+      {showPending && (
+        <div className="card">
+          <h3 className="font-bold text-slate-900 mb-3">Pending Requests</h3>
+          <p className="text-sm text-slate-600 mb-3">
+            Doctors have requested access to your records. Approve or reject below.
           </p>
-        ) : (
-          pendingConsents.map(renderPendingItem)
-        )}
-      </div>
-
-      <div className="card">
-        <h3 className="font-bold text-slate-900 mb-3">Active Consents</h3>
-        <p className="text-sm text-slate-600 mb-3">
-          Doctors/hospitals with active access to your records.
-        </p>
-        {activeConsents.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-4">
-            No active consents. Use the QR Generator to share access with a doctor.
-          </p>
-        ) : (
-          activeConsents.map(renderActiveItem)
-        )}
-      </div>
-
-      <div className="card">
-        <h3 className="font-bold text-slate-900 mb-3">Expired &amp; Revoked</h3>
-        <p className="text-sm text-slate-600 mb-3">
-          Consents that are no longer active.
-        </p>
-        {expiredConsents.length === 0 && revokedConsents.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-4">
-            No expired or revoked consents.
-          </p>
-        ) : (
-          [...expiredConsents, ...revokedConsents].map(renderExpiredItem)
-        )}
-      </div>
-
-      <div className="card space-y-3">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <h3 className="font-bold text-slate-900">Access History</h3>
-            <p className="text-sm text-slate-600">
-              Who accessed your records, consents, or emergency summary and when.
+          {pendingConsents.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-4">
+              No pending consent requests.
             </p>
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            <select
-              className="input text-xs py-1.5"
-              value={logFilter}
-              onChange={(e) => setLogFilter(e.target.value)}
-            >
-              <option value="all">All Activity</option>
-              <option value="emergency">Emergency Summary</option>
-              <option value="records">Medical Records</option>
-              <option value="consents">Consents</option>
-            </select>
-            <select
-              className="input text-xs py-1.5"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-            >
-              <option value="all">All Roles</option>
-              <option value="patient">Patient</option>
-              <option value="doctor">Doctor</option>
-              <option value="hospital">Hospital</option>
-            </select>
-          </div>
+          ) : (
+            pendingConsents.map(renderPendingItem)
+          )}
         </div>
+      )}
 
-        {filteredLogs.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-4">
-            No access events match the selected filters.
+      {showActive && (
+        <div className="card">
+          <h3 className="font-bold text-slate-900 mb-3">Active Consents</h3>
+          <p className="text-sm text-slate-600 mb-3">
+            Doctors/hospitals with active access to your records.
           </p>
-        ) : (
-          <div className="space-y-2.5">{filteredLogs.map(renderAuditItem)}</div>
-        )}
-      </div>
+          {activeConsents.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-4">
+              No active consents. Use the QR Generator to share access with a doctor.
+            </p>
+          ) : (
+            activeConsents.map(renderActiveItem)
+          )}
+        </div>
+      )}
+
+      {showHistory && (
+        <div className="card space-y-3">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h3 className="font-bold text-slate-900">Expired &amp; Revoked</h3>
+              <p className="text-sm text-slate-600">
+                Consents that are no longer active.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                { id: 'all', label: `All (${inactiveConsents.length})` },
+                { id: 'revoked', label: `Revoked (${revokedCount})` },
+                { id: 'expired', label: `Expired (${expiredCount})` }
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setHistoryFilter(tab.id);
+                    setShowAllHistory(false);
+                  }}
+                  className={
+                    historyFilter === tab.id
+                      ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white'
+                      : 'px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {inactiveConsents.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="Search doctor, ID, or hospital..."
+                  className="input text-xs pl-8 py-1.5"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistorySort((s) => (s === 'newest' ? 'oldest' : 'newest'))}
+                className="btn-outline text-xs py-1.5 px-2.5 inline-flex items-center gap-1"
+              >
+                <ArrowUpDown className="w-3 h-3" />
+                {historySort === 'newest' ? 'Newest' : 'Oldest'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDedupeHistory((d) => !d)}
+                className={
+                  dedupeHistory
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-prana-50 text-prana-700 border border-prana-200'
+                    : 'btn-outline text-xs py-1.5 px-2.5'
+                }
+              >
+                {dedupeHistory ? 'Showing unique' : 'Hide repeats'}
+              </button>
+            </div>
+          )}
+
+          {visibleInactiveConsents.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-4">
+              {inactiveConsents.length === 0
+                ? 'No expired or revoked consents.'
+                : 'No matching expired or revoked consents.'}
+            </p>
+          ) : (
+            <div className="space-y-2">{visibleInactiveConsents.map(renderInactiveItem)}</div>
+          )}
+
+          {filteredInactiveConsents.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAllHistory((v) => !v)}
+              className="text-xs font-semibold text-prana-700 hover:underline"
+            >
+              {showAllHistory
+                ? 'Show less'
+                : `Show all (${filteredInactiveConsents.length})`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {showAudit && (
+        <div className="card space-y-3">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h3 className="font-bold text-slate-900">Access History</h3>
+              <p className="text-sm text-slate-600">
+                Who accessed your records, consents, or emergency summary and when.
+              </p>
+            </div>
+            <div className="flex gap-2 flex-wrap">
+              <select
+                className="input text-xs py-1.5"
+                value={logFilter}
+                onChange={(e) => {
+                  setLogFilter(e.target.value);
+                  setShowAllLogs(false);
+                }}
+              >
+                <option value="all">All Activity</option>
+                <option value="emergency">Emergency Summary</option>
+                <option value="records">Medical Records</option>
+                <option value="consents">Consents</option>
+              </select>
+              <select
+                className="input text-xs py-1.5"
+                value={roleFilter}
+                onChange={(e) => {
+                  setRoleFilter(e.target.value);
+                  setShowAllLogs(false);
+                }}
+              >
+                <option value="all">All Roles</option>
+                <option value="patient">Patient</option>
+                <option value="doctor">Doctor</option>
+                <option value="hospital">Hospital</option>
+              </select>
+            </div>
+          </div>
+
+          {filteredLogs.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={logQuery}
+                  onChange={(e) => setLogQuery(e.target.value)}
+                  placeholder="Search doctor, hospital, or event..."
+                  className="input text-xs pl-8 py-1.5"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setGroupBurstLogs((g) => !g)}
+                className={
+                  groupBurstLogs
+                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-prana-50 text-prana-700 border border-prana-200'
+                    : 'btn-outline text-xs py-1.5 px-2.5'
+                }
+              >
+                {groupBurstLogs ? 'Grouped bursts' : 'Raw events'}
+              </button>
+            </div>
+          )}
+
+          {visibleLogs.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-4">
+              No access events match the selected filters.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white overflow-hidden">
+              {visibleLogs.map(renderAuditItem)}
+            </div>
+          )}
+
+          {displayLogs.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAllLogs((v) => !v)}
+              className="text-xs font-semibold text-prana-700 hover:underline"
+            >
+              {showAllLogs ? 'Show less' : `Show all (${displayLogs.length})`}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
