@@ -123,7 +123,30 @@ export const recordsAPI = {
   list: () => request('/api/records'),
   get: (id) => request(`/api/records/${id}`),
   create: (d) => request('/api/records', { method: 'POST', body: d }),
-  update: (id, d) => request(`/api/records/${id}`, { method: 'PATCH', body: d })
+  update: (id, d) => request(`/api/records/${id}`, { method: 'PATCH', body: d }),
+  uploadImages: async (patientId, files) => {
+    const formData = new FormData();
+    formData.append('patientId', patientId);
+    files.forEach((f) => formData.append('files', f));
+
+    const res = await fetch(`${API_BASE}/api/records/uploads`, {
+      method: 'POST',
+      credentials: 'include',
+      body: formData
+    });
+
+    let data = null;
+    if ((res.headers.get('content-type') || '').includes('application/json')) {
+      data = await res.json();
+    }
+    if (!res.ok) {
+      const err = new Error(data?.error || `Upload failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
 };
 
 /** Stage 3: Appointments */

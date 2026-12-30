@@ -223,20 +223,43 @@ export default function PatientRecords() {
               </div>
             )}
 
-            {(r.reportUploads && r.reportUploads.length) || (r.tags && r.tags.length) ? (
-              <div className="flex flex-wrap gap-2 mt-3">
-                {(r.tags || []).map((tag, i) => (
-                  <span key={i} className="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">
-                    #{tag}
-                  </span>
-                ))}
-                {(r.reportUploads || []).map((att, i) => (
-                  <span key={i} className="px-2 py-1 rounded bg-blue-50 text-blue-600 text-xs">
-                    📎 {att}
-                  </span>
-                ))}
+            {(r.reportUploads?.length > 0 || r.tags?.length > 0) && (
+              <div className="mt-3 space-y-2">
+                {r.tags?.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {r.tags.map((tag, i) => (
+                      <span key={i} className="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {r.reportUploads?.length > 0 && (
+                  <div className="flex flex-wrap gap-3">
+                    {r.reportUploads.map((att, i) => {
+                      const url = typeof att === 'string' ? att : att?.url;
+                      if (!url) return null;
+                      const label =
+                        typeof att === 'object' && att?.name ? att.name : `Report ${i + 1}`;
+                      return (
+                        <a
+                          key={att?.publicId || url || i}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block w-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-50 hover:border-prana-400"
+                        >
+                          <img src={url} alt={label} className="w-28 h-20 object-cover" />
+                          <div className="px-2 py-1 text-[11px] text-slate-600 truncate">
+                            {label}
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            ) : null}
+            )}
           </div>
         ))}
         {filteredRecords.length === 0 && (

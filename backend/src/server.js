@@ -1,5 +1,12 @@
 import dotenv from 'dotenv';
-dotenv.config();
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Loads backend/.env when entry is backend/src/server.js; adjust to path.resolve(__dirname, '.env') if entry is backend/server.js
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 import express from 'express';
 import cors from 'cors';
@@ -23,7 +30,6 @@ const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
   .map((s) => s.trim())
   .filter(Boolean);
 
-// CORS with credentials for the Vite dev server
 app.use(
   cors({
     origin: allowedOrigins,
@@ -43,8 +49,8 @@ app.use(
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: false, // set true behind HTTPS in production
-      maxAge: 1000 * 60 * 60 * 24 // 24 hours
+      secure: false,
+      maxAge: 1000 * 60 * 60 * 24
     }
   })
 );

@@ -8,15 +8,57 @@ import {
   RefreshCw,
   Stethoscope,
   Building2,
-  Search
+  Search,
+  Upload,
+  X
 } from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
 import EmergencySummaryCard from '../components/EmergencySummaryCard.jsx';
+import { isAllowedReportImage, compressReportImage } from '../utils/imageUpload.js';
 
 const formatPatientHeading = (patientId, patientName) =>
   patientName ? `${patientName} (${patientId})` : `Patient ${patientId}`;
+
+const getUploadUrl = (att) => (typeof att === 'string' ? att : att?.url || '');
+const getUploadLabel = (att, idx) =>
+  typeof att === 'object' && att?.name ? att.name : `Report ${idx + 1}`;
+
+const UploadStrip = ({ uploads = [], onRemove }) => {
+  if (!uploads.length) return null;
+  return (
+    <div className="flex flex-wrap gap-3 pt-1">
+      {uploads.map((att, idx) => {
+        const url = getUploadUrl(att);
+        if (!url) return null;
+        return (
+          <div
+            key={att?.publicId || url || idx}
+            className="relative w-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-50"
+          >
+            <a href={url} target="_blank" rel="noreferrer" className="block">
+              <img src={url} alt={getUploadLabel(att, idx)} className="w-28 h-20 object-cover" />
+              <div className="px-2 py-1 text-[11px] text-slate-600 truncate">
+                {getUploadLabel(att, idx)}
+              </div>
+            </a>
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(idx)}
+                aria-label="Remove attachment"
+                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 const PatientRecordCard = ({
   record,
@@ -109,9 +151,25 @@ const PatientRecordCard = ({
           <p className="text-sm text-slate-600 whitespace-pre-wrap">{record.reportSummary}</p>
         </div>
       )}
+      {record.reportUploads?.length > 0 && (
+        <div className="mt-2">
+          <label className="label text-xs uppercase">Attachments</label>
+          <UploadStrip uploads={record.reportUploads} />
+        </div>
+      )}
     </div>
   );
 };
+
+const emptyRecordForm = () => ({
+  diagnosis: '',
+  problems: '',
+  medications: '',
+  medicationList: [],
+  testsPerformed: '',
+  reportSummary: '',
+  reportUploads: []
+});
 
 export default function DoctorPreviousPatients() {
   const { user } = useAuth();
@@ -120,20 +178,14 @@ export default function DoctorPreviousPatients() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [uploadingTarget, setUploadingTarget] = useState(null); // 'create' | 'edit' | null
   const [refreshing, setRefreshing] = useState(false);
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [hospitalFilter, setHospitalFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [editingDraft, setEditingDraft] = useState(null);
   const [creatingForPatientId, setCreatingForPatientId] = useState(null);
-  const [newRecord, setNewRecord] = useState({
-    diagnosis: '',
-    problems: '',
-    medications: '',
-    medicationList: [],
-    testsPerformed: '',
-    reportSummary: ''
-  });
+  const [newRecord, setNewRecord] = useState(emptyRecordForm);
 
   useEffect(() => {
     loadData();
@@ -182,6 +234,43 @@ export default function DoctorPreviousPatients() {
   const cleanMedications = (list) =>
     (list || []).filter((m) => m && m.name && m.name.trim());
 
+  const handleImageUpload = async (fileList, target, patientId) => {
+    const picked = Array.from(fileList || []);
+    if (!picked.length || !patientId) return;
+
+    const valid = picked.filter(isAllowedReportImage);
+    if (valid.length !== picked.length) {
+      setError('Only JPG and PNG images are allowed.');
+    } else {
+      setError('');
+    }
+    if (!valid.length) return;
+
+    setUploadingTarget(target);
+    try {
+      const compressed = await Promise.all(
+        valid.map((file) => compressReportImage(file, { maxSide: 1600, quality: 0.78 }))
+      );
+      const res = await recordsAPI.uploadImages(patientId, compressed);
+      const uploaded = res?.uploads || [];
+
+      if (target === 'create') {
+        setNewRecord((prev) => ({
+          ...prev,
+          reportUploads: [...(prev.reportUploads || []), ...uploaded]
+        }));
+      } else if (target === 'edit') {
+        setEditingDraft((prev) =>
+          prev ? { ...prev, reportUploads: [...(prev.reportUploads || []), ...uploaded] } : prev
+        );
+      }
+    } catch (err) {
+      setError(err.message || 'Failed to compress or upload images');
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
+
   const handleResumeDraft = (record) => {
     setCreatingForPatientId(null);
     setEditingDraft({
@@ -192,7 +281,8 @@ export default function DoctorPreviousPatients() {
       medications: record.medications || '',
       medicationList: Array.isArray(record.medicationList) ? record.medicationList : [],
       testsPerformed: record.testsPerformed || '',
-      reportSummary: record.reportSummary || ''
+      reportSummary: record.reportSummary || '',
+      reportUploads: Array.isArray(record.reportUploads) ? record.reportUploads : []
     });
   };
 
@@ -206,6 +296,7 @@ export default function DoctorPreviousPatients() {
         medicationList: cleanMedications(editingDraft.medicationList),
         testsPerformed: editingDraft.testsPerformed,
         reportSummary: editingDraft.reportSummary,
+        reportUploads: editingDraft.reportUploads || [],
         isDraft
       });
       setEditingDraft(null);
@@ -218,14 +309,7 @@ export default function DoctorPreviousPatients() {
   const handleStartNewRecord = (patientId) => {
     setEditingDraft(null);
     setCreatingForPatientId(patientId);
-    setNewRecord({
-      diagnosis: '',
-      problems: '',
-      medications: '',
-      medicationList: [],
-      testsPerformed: '',
-      reportSummary: ''
-    });
+    setNewRecord(emptyRecordForm());
   };
 
   const handleCreateRecord = async (isDraft) => {
@@ -247,18 +331,11 @@ export default function DoctorPreviousPatients() {
         medicationList: cleanMedications(newRecord.medicationList),
         testsPerformed: newRecord.testsPerformed,
         reportSummary: newRecord.reportSummary,
-        reportUploads: [],
+        reportUploads: newRecord.reportUploads || [],
         isDraft
       });
       setCreatingForPatientId(null);
-      setNewRecord({
-        diagnosis: '',
-        problems: '',
-        medications: '',
-        medicationList: [],
-        testsPerformed: '',
-        reportSummary: ''
-      });
+      setNewRecord(emptyRecordForm());
       await loadData();
     } catch (err) {
       setError(err.message || 'Failed to save record');
@@ -579,10 +656,39 @@ export default function DoctorPreviousPatients() {
             onChange={(e) => setNewRecord({ ...newRecord, reportSummary: e.target.value })}
             placeholder="Report Summary"
           />
+          <div className="space-y-2">
+            <label className="label flex items-center gap-1.5">
+              <Upload className="w-4 h-4" />
+              Report Images (JPG / PNG only, auto-compressed)
+            </label>
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              multiple
+              disabled={uploadingTarget === 'create'}
+              onChange={(e) => {
+                handleImageUpload(e.target.files, 'create', creatingForPatientId);
+                e.target.value = '';
+              }}
+              className="block text-sm text-slate-600"
+            />
+            {uploadingTarget === 'create' && (
+              <p className="text-xs text-slate-500">Compressing and uploading images…</p>
+            )}
+            <UploadStrip
+              uploads={newRecord.reportUploads}
+              onRemove={(idx) =>
+                setNewRecord((prev) => ({
+                  ...prev,
+                  reportUploads: prev.reportUploads.filter((_, i) => i !== idx)
+                }))
+              }
+            />
+          </div>
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={!newRecord.diagnosis}
+              disabled={!newRecord.diagnosis || uploadingTarget === 'create'}
               onClick={() => handleCreateRecord(false)}
               className="btn-primary text-sm py-2 px-4"
             >
@@ -590,7 +696,7 @@ export default function DoctorPreviousPatients() {
             </button>
             <button
               type="button"
-              disabled={!newRecord.diagnosis}
+              disabled={!newRecord.diagnosis || uploadingTarget === 'create'}
               onClick={() => handleCreateRecord(true)}
               className="btn-outline text-sm py-2 px-4"
             >
@@ -646,9 +752,43 @@ export default function DoctorPreviousPatients() {
             onChange={(e) => setEditingDraft({ ...editingDraft, reportSummary: e.target.value })}
             placeholder="Report Summary"
           />
+          <div className="space-y-2">
+            <label className="label flex items-center gap-1.5">
+              <Upload className="w-4 h-4" />
+              Report Images (JPG / PNG only, auto-compressed)
+            </label>
+            <input
+              type="file"
+              accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              multiple
+              disabled={uploadingTarget === 'edit'}
+              onChange={(e) => {
+                handleImageUpload(e.target.files, 'edit', editingDraft.patientId);
+                e.target.value = '';
+              }}
+              className="block text-sm text-slate-600"
+            />
+            {uploadingTarget === 'edit' && (
+              <p className="text-xs text-slate-500">Compressing and uploading images…</p>
+            )}
+            <UploadStrip
+              uploads={editingDraft.reportUploads}
+              onRemove={(idx) =>
+                setEditingDraft((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        reportUploads: prev.reportUploads.filter((_, i) => i !== idx)
+                      }
+                    : prev
+                )
+              }
+            />
+          </div>
           <div className="flex gap-2">
             <button
               type="button"
+              disabled={uploadingTarget === 'edit'}
               onClick={() => handleSaveDraftUpdate(false)}
               className="btn-primary text-sm py-2 px-4"
             >
@@ -656,6 +796,7 @@ export default function DoctorPreviousPatients() {
             </button>
             <button
               type="button"
+              disabled={uploadingTarget === 'edit'}
               onClick={() => handleSaveDraftUpdate(true)}
               className="btn-outline text-sm py-2 px-4"
             >

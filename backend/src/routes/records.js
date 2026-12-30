@@ -1,4 +1,6 @@
 import express from 'express';
+import multer from 'multer';
+import { v2 as cloudinary } from 'cloudinary';
 import MedicalRecord from '../models/MedicalRecord.js';
 import AccessConsent from '../models/AccessConsent.js';
 import AccessAuditLog from '../models/AccessAuditLog.js';
@@ -8,6 +10,53 @@ import Patient from '../models/Patient.js';
 import { roleGuard } from '../middleware/role.js';
 
 const router = express.Router();
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png']);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 6 },
+  fileFilter: (_req, file, cb) => {
+    const extOk = /\.(jpe?g|png)$/i.test(file.originalname || '');
+    if (ALLOWED_IMAGE_MIMES.has(file.mimetype) && extOk) {
+      return cb(null, true);
+    }
+    cb(new Error('Only JPG and PNG images are allowed'));
+  }
+});
+
+function ensureCloudinaryConfigured() {
+  const cloud_name = process.env.CLOUDINARY_CLOUD_NAME;
+  const api_key = process.env.CLOUDINARY_API_KEY;
+  const api_secret = process.env.CLOUDINARY_API_SECRET;
+
+  if (!cloud_name || !api_key || !api_secret) {
+    throw new Error(
+      'Missing Cloudinary env vars (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET)'
+    );
+  }
+
+  cloudinary.config({ cloud_name, api_key, api_secret });
+}
+
+function uploadBufferToCloudinary(buffer, folder) {
+  ensureCloudinaryConfigured();
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: 'image',
+        format: 'jpg',
+        quality: 'auto:good'
+      },
+      (err, result) => {
+        if (err) return reject(err);
+        resolve(result);
+      }
+    );
+    stream.end(buffer);
+  });
+}
 
 function normalizeMedicationList(medicationList) {
   if (!Array.isArray(medicationList)) return [];
@@ -36,8 +85,8 @@ async function attachDisplayNames(records) {
       : [],
     hospitalIds.length
       ? Hospital.find({ hospitalId: { $in: hospitalIds } })
-          .select('hospitalId hospitalName')
-          .lean()
+        .select('hospitalId hospitalName')
+        .lean()
       : [],
     patientIds.length
       ? Patient.find({ patientId: { $in: patientIds } }).select('patientId name').lean()
@@ -56,6 +105,76 @@ async function attachDisplayNames(records) {
   }));
 }
 
+router.post(
+  '/uploads',
+  roleGuard('doctor'),
+  (req, res, next) => {
+    upload.array('files', 6)(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: err.message || 'Invalid image upload' });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      const doctor = req.session.user;
+      const { patientId } = req.body || {};
+
+      if (!patientId) {
+        return res.status(400).json({ error: 'patientId is required' });
+      }
+      if (!doctor?.hospitalId) {
+        return res.status(400).json({ error: 'Doctor is not affiliated with a hospital' });
+      }
+      if (doctor.verificationStatus !== 'verified') {
+        return res.status(403).json({ error: 'Doctor is not verified; cannot upload files' });
+      }
+
+      const now = new Date();
+      const consent = await AccessConsent.findOne({
+        patientId,
+        doctorId: doctor.id,
+        status: 'approved',
+        revokedAt: null,
+        $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+      });
+      if (!consent) {
+        return res.status(403).json({ error: 'No active consent from patient to upload records' });
+      }
+
+      const files = req.files || [];
+      if (files.length === 0) {
+        return res.status(400).json({ error: 'No JPG/PNG files provided' });
+      }
+
+      const folder = `prana/records/${patientId}`;
+      const uploaded = await Promise.all(
+        files.map(async (file) => {
+          const result = await uploadBufferToCloudinary(file.buffer, folder);
+          return {
+            url: result.secure_url,
+            publicId: result.public_id,
+            format: result.format || 'jpg',
+            bytes: result.bytes || file.size,
+            name: file.originalname || 'report.jpg'
+          };
+        })
+      );
+
+      return res.status(201).json({ uploads: uploaded });
+    } catch (err) {
+      console.error('[records uploads]', {
+        message: err.message,
+        http_code: err.http_code,
+        name: err.name,
+        error: err.error
+      });
+
+      return res.status(500).json({ error: 'Failed to upload images to Cloudinary' });
+    }
+  }
+);
 
 router.get('/', roleGuard('patient', 'doctor', 'hospital'), async (req, res) => {
   try {

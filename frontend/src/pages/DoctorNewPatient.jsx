@@ -1,10 +1,60 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, UserPlus, ArrowLeft, Clock } from 'lucide-react';
+import { Shield, UserPlus, ArrowLeft, Clock, Upload, X } from 'lucide-react';
 import { consentsAPI, recordsAPI } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { MedicationEditor, MedicationTable } from '../components/MedicationList.jsx';
 import QrCameraScanner from '../components/QrCameraScanner.jsx';
+import { isAllowedReportImage, compressReportImage } from '../utils/imageUpload.js';
+
+const getUploadUrl = (att) => (typeof att === 'string' ? att : att?.url || '');
+const getUploadLabel = (att, idx) =>
+  typeof att === 'object' && att?.name ? att.name : `Report ${idx + 1}`;
+
+const UploadStrip = ({ uploads = [], onRemove }) => {
+  if (!uploads.length) return null;
+  return (
+    <div className="flex flex-wrap gap-3 pt-1">
+      {uploads.map((att, idx) => {
+        const url = getUploadUrl(att);
+        if (!url) return null;
+        return (
+          <div
+            key={att?.publicId || url || idx}
+            className="relative w-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-50"
+          >
+            <a href={url} target="_blank" rel="noreferrer" className="block">
+              <img src={url} alt={getUploadLabel(att, idx)} className="w-28 h-20 object-cover" />
+              <div className="px-2 py-1 text-[11px] text-slate-600 truncate">
+                {getUploadLabel(att, idx)}
+              </div>
+            </a>
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(idx)}
+                aria-label="Remove attachment"
+                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const emptyDraft = () => ({
+  diagnosis: '',
+  problems: '',
+  medications: '',
+  medicationList: [],
+  testsPerformed: '',
+  reportSummary: '',
+  reportUploads: []
+});
 
 export default function DoctorNewPatient() {
   const { user } = useAuth();
@@ -13,22 +63,16 @@ export default function DoctorNewPatient() {
   const [patientId, setPatientId] = useState('');
   const [qrPayload, setQrPayload] = useState('');
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(null);
   const [records, setRecords] = useState([]);
-  const [draft, setDraft] = useState({
-    diagnosis: '',
-    problems: '',
-    medications: '',
-    medicationList: [],
-    testsPerformed: '',
-    reportSummary: '',
-    reportUploads: ''
-  });
+  const [draft, setDraft] = useState(emptyDraft);
   const [consentStatus, setConsentStatus] = useState(null); // 'pending' | 'approved' | null
   const lastScannedRef = useRef('');
 
   const isExpired = (c) => c.expiresAt && new Date(c.expiresAt) <= new Date();
+  const isRevoked = (c) => c.status === 'revoked' || !!c.revokedAt;
 
   const refreshConsentAndRecords = async (pid = patientId) => {
     if (!pid) return;
@@ -37,14 +81,16 @@ export default function DoctorNewPatient() {
       const matching = consents.filter(
         (c) => c.patientId === pid && c.doctorId === user?.docId
       );
-      const active = matching.find((c) => c.status === 'approved' && !isExpired(c));
+      const active = matching.find(
+        (c) => c.status === 'approved' && !isRevoked(c) && !isExpired(c)
+      );
       if (active) {
         setConsentStatus('approved');
         const { records: allRecords } = await recordsAPI.list();
         setRecords(allRecords.filter((r) => r.patientId === pid));
         return;
       }
-      const pending = matching.find((c) => c.status === 'pending');
+      const pending = matching.find((c) => c.status === 'pending' && !isRevoked(c));
       if (pending) {
         setConsentStatus('pending');
         setRecords([]);
@@ -60,24 +106,41 @@ export default function DoctorNewPatient() {
     }
   }, [consentStatus, patientId]);
 
-  const submitQrPayloadText = async (rawText) => {
-    setLoading(true);
-    setError('');
-    setSuccess(null);
-    try {
-      const payload = JSON.parse(rawText);
-      if (!payload.patientId) {
-        setError('Invalid QR payload: missing patientId');
-        return;
-      }
-      setPatientId(payload.patientId);
-      await requestConsent(payload.patientId, payload.method || 'qr');
-    } catch (err) {
-      setError(err.message || 'Invalid QR payload');
-    } finally {
-      setLoading(false);
+  const requestConsent = async (pid, method) => {
+    const res = await consentsAPI.request({ patientId: pid, method });
+    const status = res?.consent?.status === 'approved' ? 'approved' : 'pending';
+    setConsentStatus(status);
+    setSuccess(
+      status === 'approved'
+        ? `Consent active for patient ${pid}.`
+        : `Consent requested for patient ${pid}. Waiting for patient approval.`
+    );
+    if (status === 'approved') {
+      await refreshConsentAndRecords(pid);
     }
   };
+
+  const submitQrPayloadText = useCallback(
+    async (rawText) => {
+      setLoading(true);
+      setError('');
+      setSuccess(null);
+      try {
+        const payload = JSON.parse(rawText);
+        if (!payload.patientId) {
+          setError('Invalid QR payload: missing patientId');
+          return;
+        }
+        setPatientId(payload.patientId);
+        await requestConsent(payload.patientId, payload.method || 'qr');
+      } catch (err) {
+        setError(err.message || 'Invalid QR payload');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user?.docId]
+  );
 
   const handleCameraScan = useCallback(
     (decodedText) => {
@@ -87,7 +150,7 @@ export default function DoctorNewPatient() {
       setQrPayload(decodedText);
       submitQrPayloadText(decodedText);
     },
-    [loading, consentStatus]
+    [loading, consentStatus, submitQrPayloadText]
   );
 
   const handleQRSubmit = async (e) => {
@@ -109,34 +172,40 @@ export default function DoctorNewPatient() {
     }
   };
 
-  const requestConsent = async (pid, method) => {
-    const res = await consentsAPI.request({ patientId: pid, method });
-    const status = res?.consent?.status === 'approved' ? 'approved' : 'pending';
-    setConsentStatus(status);
-    setSuccess(
-      status === 'approved'
-        ? `Consent active for patient ${pid}.`
-        : `Consent requested for patient ${pid}. Waiting for patient approval.`
-    );
-    if (status === 'approved') {
-      await refreshConsentAndRecords(pid);
-    }
-  };
+  const handleImageUpload = async (fileList) => {
+    const picked = Array.from(fileList || []);
+    if (!picked.length || !patientId) return;
 
-  const normalizeUploads = (value) => {
-    if (Array.isArray(value)) return value;
-    if (!value) return [];
-    return value
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const valid = picked.filter(isAllowedReportImage);
+    if (valid.length !== picked.length) {
+      setError('Only JPG and PNG images are allowed.');
+    } else {
+      setError('');
+    }
+    if (!valid.length) return;
+
+    setUploading(true);
+    try {
+      const compressed = await Promise.all(
+        valid.map((file) => compressReportImage(file, { maxSide: 1600, quality: 0.78 }))
+      );
+      const res = await recordsAPI.uploadImages(patientId, compressed);
+      const uploaded = res?.uploads || [];
+      setDraft((prev) => ({
+        ...prev,
+        reportUploads: [...(prev.reportUploads || []), ...uploaded]
+      }));
+    } catch (err) {
+      setError(err.message || 'Failed to compress or upload images');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const cleanMedications = (list) =>
     (list || []).filter((m) => m && m.name && m.name.trim());
 
-  const handleRecordSave = async (e) => {
-    e.preventDefault();
+  const saveRecord = async (isDraft, successMessage) => {
     setLoading(true);
     setError('');
     try {
@@ -148,50 +217,29 @@ export default function DoctorNewPatient() {
         medicationList: cleanMedications(draft.medicationList),
         testsPerformed: draft.testsPerformed,
         reportSummary: draft.reportSummary,
-        reportUploads: normalizeUploads(draft.reportUploads),
-        isDraft: false
+        reportUploads: Array.isArray(draft.reportUploads) ? draft.reportUploads : [],
+        isDraft
       });
       await refreshConsentAndRecords(patientId);
-      setDraft({
-        diagnosis: '',
-        problems: '',
-        medications: '',
-        medicationList: [],
-        testsPerformed: '',
-        reportSummary: '',
-        reportUploads: ''
-      });
-      setSuccess('Record saved successfully!');
+      if (!isDraft) {
+        setDraft(emptyDraft());
+      }
+      setSuccess(successMessage);
     } catch (err) {
-      setError(err.message || 'Failed to save record');
+      setError(err.message || (isDraft ? 'Failed to save draft' : 'Failed to save record'));
     } finally {
       setLoading(false);
     }
   };
 
+  const handleRecordSave = async (e) => {
+    e.preventDefault();
+    await saveRecord(false, 'Record saved successfully!');
+  };
+
   const handleDraftSave = async (e) => {
     e.preventDefault();
-    setLoading(true);
-    setError('');
-    try {
-      await recordsAPI.create({
-        patientId,
-        diagnosis: draft.diagnosis,
-        problems: draft.problems,
-        medications: draft.medications,
-        medicationList: cleanMedications(draft.medicationList),
-        testsPerformed: draft.testsPerformed,
-        reportSummary: draft.reportSummary,
-        reportUploads: normalizeUploads(draft.reportUploads),
-        isDraft: true
-      });
-      await refreshConsentAndRecords(patientId);
-      setSuccess('Draft saved!');
-    } catch (err) {
-      setError(err.message || 'Failed to save draft');
-    } finally {
-      setLoading(false);
-    }
+    await saveRecord(true, 'Draft saved!');
   };
 
   const resetFlow = () => {
@@ -200,6 +248,7 @@ export default function DoctorNewPatient() {
     setPatientId('');
     setQrPayload('');
     setRecords([]);
+    setDraft(emptyDraft());
     setSuccess(null);
     setError('');
   };
@@ -376,6 +425,12 @@ export default function DoctorNewPatient() {
                     {r.testsPerformed && <p className="whitespace-pre-wrap">{r.testsPerformed}</p>}
                     {r.reportSummary && <p className="whitespace-pre-wrap">{r.reportSummary}</p>}
                   </div>
+                  {r.reportUploads?.length > 0 && (
+                    <div className="mt-3">
+                      <label className="label text-xs uppercase">Attachments</label>
+                      <UploadStrip uploads={r.reportUploads} />
+                    </div>
+                  )}
                 </div>
               ))
             )}
@@ -437,10 +492,39 @@ export default function DoctorNewPatient() {
                     placeholder="Enter report summary..."
                   />
                 </div>
+                <div className="space-y-2">
+                  <label className="label flex items-center gap-1.5">
+                    <Upload className="w-4 h-4" />
+                    Report Images (JPG / PNG only, auto-compressed)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                    multiple
+                    disabled={uploading}
+                    onChange={(e) => {
+                      handleImageUpload(e.target.files);
+                      e.target.value = '';
+                    }}
+                    className="block text-sm text-slate-600"
+                  />
+                  {uploading && (
+                    <p className="text-xs text-slate-500">Compressing and uploading images…</p>
+                  )}
+                  <UploadStrip
+                    uploads={draft.reportUploads}
+                    onRemove={(idx) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        reportUploads: (prev.reportUploads || []).filter((_, i) => i !== idx)
+                      }))
+                    }
+                  />
+                </div>
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    disabled={loading || !draft.diagnosis}
+                    disabled={loading || uploading || !draft.diagnosis}
                     className="flex-1 btn-primary py-2.5"
                   >
                     {loading ? 'Saving…' : 'Save Record'}
@@ -448,7 +532,7 @@ export default function DoctorNewPatient() {
                   <button
                     type="button"
                     onClick={handleDraftSave}
-                    disabled={loading || !draft.diagnosis}
+                    disabled={loading || uploading || !draft.diagnosis}
                     className="flex-1 btn-outline text-sm py-2.5"
                   >
                     Save Draft

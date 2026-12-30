@@ -52,7 +52,10 @@ const medicalRecordSchema = new mongoose.Schema(
     medicationList: { type: [medicationItemSchema], default: [] },
     testsPerformed: { type: String, trim: true },
     reportSummary: { type: String, trim: true },
-    reportUploads: [{ type: String, trim: true }], // URLs or references
+    reportUploads: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: []
+    },
     lastEditedAt: {
       type: Date,
       default: Date.now
