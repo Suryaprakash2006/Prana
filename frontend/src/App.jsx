@@ -142,7 +142,7 @@ export default function App() {
           </ProtectedRoute>
         } />
 
-        {/* Stage 3: Patient portals */}
+        {/* Patient portals */}
         <Route path="/dashboard/patient/records" element={
           <ProtectedRoute allowedRoles={['patient']}>
             <Layout>
@@ -171,7 +171,7 @@ export default function App() {
           </ProtectedRoute>
         } />
 
-        {/* Stage 3: Doctor portals */}
+        {/* Doctor portals */}
         <Route path="/dashboard/doctor/new-patient" element={
           <ProtectedRoute allowedRoles={['doctor']}>
             <Layout>

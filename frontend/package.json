@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "description": "PRANA Stage 1 frontend - Vite + React + Tailwind CSS (JS only)",
+  "description": "PRANA frontend",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

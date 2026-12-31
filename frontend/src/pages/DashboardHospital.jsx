@@ -136,7 +136,7 @@ export default function DashboardHospital() {
         <h3 className="font-bold text-slate-900 mb-3">Notes</h3>
         <p className="text-sm text-slate-600">
           CEA registration and geo-location fields were captured at registration. Verification
-          status ({status}) is reviewed by admin in Stage 2.
+          status ({status}) is reviewed by admin.
         </p>
       </div>
     </div>

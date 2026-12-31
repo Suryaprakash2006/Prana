@@ -1,7 +1,7 @@
 {
   "name": "prana-backend",
   "version": "1.0.0",
-  "description": "PRANA Stage 1 backend - Node ESM, Express, Mongoose, Zod",
+  "description": "PRANA backend",
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",

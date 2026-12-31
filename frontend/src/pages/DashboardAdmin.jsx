@@ -40,7 +40,7 @@ export default function DashboardAdmin() {
             <h3 className="font-bold text-slate-900">Scope</h3>
           </div>
           <p className="text-slate-600 text-sm">
-            Manage doctor/hospital verification and system-wide settings (Stage 2).
+            Manage doctor/hospital verification and system-wide settings.
           </p>
         </div>
 
@@ -68,15 +68,6 @@ export default function DashboardAdmin() {
         <p className="mt-3 text-xs text-slate-500">
           Approve or reject pending hospital registrations.
         </p>
-      </div>
-
-      <div className="card">
-        <h3 className="font-bold text-slate-900 mb-3">Stage 1 assumptions</h3>
-        <ul className="list-disc list-inside text-sm text-slate-600 space-y-2">
-          <li>Admin code is read from PRANA_ADMIN_CODE env var.</li>
-          <li>No admin model — prototype session only.</li>
-          <li>All seeded accounts use password password@123.</li>
-        </ul>
       </div>
     </div>
   );

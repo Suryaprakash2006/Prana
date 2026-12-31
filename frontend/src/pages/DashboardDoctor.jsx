@@ -184,7 +184,7 @@ export default function DashboardDoctor() {
         </div>
         <p className="mt-3 text-xs text-slate-500">
           Single-hospital membership is stored as hospitalId. Verification is managed by the
-          hospital/admin in Stage 2.
+          hospital/admin
         </p>
       </div>
     </div>

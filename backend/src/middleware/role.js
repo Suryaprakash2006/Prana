@@ -1,5 +1,5 @@
 /**
- * Role-based access control middleware for PRANA Stage 2.
+ * Role-based access control middleware for PRANA.
  *
  * Reads the authenticated user from req.session.user (set by express-session)
  * and allows the request to proceed only if the user's role is in `allowedRoles`.

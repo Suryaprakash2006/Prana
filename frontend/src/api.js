@@ -109,7 +109,7 @@ export const patientsAPI = {
     })
 };
 
-/** Stage 3: Consents */
+/** Consents */
 export const consentsAPI = {
   list: () => request('/api/consents'),
   grant: (d) => request('/api/consents', { method: 'POST', body: d }),
@@ -118,7 +118,7 @@ export const consentsAPI = {
   revoke: (id) => request(`/api/consents/${id}/revoke`, { method: 'PATCH' })
 };
 
-/** Stage 3: Medical Records */
+/** Medical Records */
 export const recordsAPI = {
   list: () => request('/api/records'),
   get: (id) => request(`/api/records/${id}`),
@@ -149,15 +149,7 @@ export const recordsAPI = {
 
 };
 
-/** Stage 3: Appointments */
-export const appointmentsAPI = {
-  list: () => request('/api/appointments'),
-  create: (d) => request('/api/appointments', { method: 'POST', body: d }),
-  updateStatus: (id, status) =>
-    request(`/api/appointments/${id}/status`, { method: 'PATCH', body: { status } })
-};
-
-/** Stage 3: Audit Logs */
+/* Audit Logs */
 export const auditAPI = {
   list: () => request('/api/audit')
 };

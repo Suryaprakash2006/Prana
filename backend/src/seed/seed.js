@@ -11,7 +11,7 @@ import AccessAuditLog from '../models/AccessAuditLog.js';
 import { hashPassword } from '../utils/password.js';
 
 /**
- * PRANA Stage 3 seeder.
+ * PRANA seeder.
  *
  * IMPORTANT: EVERY seeded account uses the exact password `password@123`.
  * No other password may appear in seed scripts, fixtures, or docs.
@@ -168,7 +168,7 @@ async function run() {
     hospitals.map((h) => ({ ...h, passwordHash: hashed }))
   );
 
-  // Create sample Stage 3 data for verified + affiliated doctor/hospital pairs.
+  // Create sample data for verified + affiliated doctor/hospital pairs.
   // Affiliate Dr. Anita Rao (verified) with City General Hospital (verified).
   const anita = createdDoctors.find((d) => d.name === 'Dr. Anita Rao');
   const cityGeneral = createdHospitals.find((h) => h.hospitalName === 'City General Hospital');
@@ -228,7 +228,7 @@ async function run() {
     });
   }
 
-  console.log('=== PRANA Stage 3 Seed Complete ===');
+  console.log('=== PRANA Seed Complete ===');
   console.log(`Seed password (ALL accounts): ${SEED_PASSWORD}`);
   console.log('\nPatients:');
   createdPatients.forEach((p) =>

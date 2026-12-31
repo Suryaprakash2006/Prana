@@ -37,7 +37,7 @@ export default function Landing() {
             PRANA <span className="text-prana-600">Health Access</span>
           </h1>
           <p className="text-lg text-slate-600 mb-8 max-w-xl mx-auto">
-            Prototype stage 1 — patient, doctor, hospital and admin registration, login and portals.
+            Patient, doctor, hospital and admin registration, login and portals.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link to="/login" className="btn-primary">
