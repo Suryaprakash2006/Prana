@@ -34,7 +34,7 @@ function getActionMeta(action) {
       label: ACTION_LABELS[action] || action,
       category: 'emergency',
       badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-      borderClass: 'border-l-rose-500 bg-rose-50/30',
+      borderClass: 'border-l-rose-500 bg-rose-50/35',
       Icon: HeartPulse
     };
   }
@@ -42,8 +42,8 @@ function getActionMeta(action) {
     return {
       label: ACTION_LABELS[action] || action,
       category: 'records',
-      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-      borderClass: 'border-l-blue-500',
+      badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+      borderClass: 'border-l-sky-500',
       Icon: FileText
     };
   }
@@ -266,70 +266,79 @@ export default function PatientConsentManager() {
   const showAudit = activeSection === 'all' || activeSection === 'audit';
 
   const renderPendingItem = (c) => (
-    <div key={c._id} className="card p-4 border-l-4 border-l-yellow-500">
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <h4 className="font-bold text-slate-900">{formatConsentParty(c)}</h4>
-          <p className="text-xs text-slate-500">
+    <div
+      key={c._id}
+      className="rounded-2xl border border-prana-gold/70 border-l-4 border-l-prana-gold bg-prana-gold-soft/45 p-4 min-w-0"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
+        <div className="min-w-0">
+          <h4 className="font-display font-bold text-prana-900 break-words">
+            {formatConsentParty(c)}
+          </h4>
+          <p className="text-xs text-ink-muted mt-0.5 break-words">
             {c.hospitalName ? `${c.hospitalName} • ` : ''}
-            Method: {c.method} &bull; Requested {new Date(c.createdAt).toLocaleString()}
+            Method: {c.method} &bull; Requested{' '}
+            <span className="tabular-nums">{new Date(c.createdAt).toLocaleString()}</span>
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-yellow-50 text-yellow-700 border-yellow-100">
-          Pending
-        </span>
+        <span className="badge-pending self-start shrink-0">Pending</span>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
         <button
           onClick={() => handleApprove(c._id)}
           disabled={granting}
-          className="flex-1 btn-primary text-sm py-2"
+          className="flex-1 btn-primary btn-sm min-h-[42px]"
         >
-          {granting ? 'Approving…' : <><CheckCircle className="w-3.5 h-3.5 mr-1.5" /> Approve (24h)</>}
+          {granting ? 'Approving…' : <><CheckCircle className="w-4 h-4 shrink-0" /> Approve (24h)</>}
         </button>
         <button
           onClick={() => handleRevoke(c._id)}
           disabled={granting}
-          className="flex-1 btn-outline text-sm py-2"
+          className="flex-1 btn-outline btn-sm min-h-[42px]"
         >
-          <XCircle className="w-3.5 h-3.5 mr-1.5" /> Reject
+          <XCircle className="w-4 h-4 shrink-0" /> Reject
         </button>
       </div>
     </div>
   );
 
   const renderActiveItem = (c) => (
-    <div key={c._id} className="card p-4 border-l-4 border-l-prana-500">
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <h4 className="font-bold text-slate-900">{formatConsentParty(c)}</h4>
-          <p className="text-xs text-slate-500">
+    <div
+      key={c._id}
+      className="rounded-2xl border border-prana-200 border-l-4 border-l-prana-500 bg-prana-50/55 p-4 min-w-0"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
+        <div className="min-w-0">
+          <h4 className="font-display font-bold text-prana-900 break-words">
+            {formatConsentParty(c)}
+          </h4>
+          <p className="text-xs text-ink-muted mt-0.5 break-words">
             {c.hospitalName ? `${c.hospitalName} • ` : ''}
             Method: {c.method} &bull; Scope: {c.scope || 'read'}
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-prana-50 text-prana-700 border-prana-100">
-          Active
-        </span>
+        <span className="badge-verified self-start shrink-0">Active</span>
       </div>
-      <div className="space-y-1 text-sm text-slate-600 mb-3">
-        <p className="flex items-center gap-1.5">
-          <Clock className="w-3 h-3 flex-shrink-0" />
-          <span>Expires in: {timeRemaining(c)}</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm text-ink-muted mb-4">
+        <p className="flex items-center gap-1.5 font-medium text-prana-800">
+          <Clock className="w-3.5 h-3.5 shrink-0 text-prana-600" />
+          <span className="tabular-nums">Expires in: {timeRemaining(c)}</span>
         </p>
         {c.expiresAt && (
-          <p className="flex items-center gap-1.5">
-            <span className="text-slate-400">Expires at:</span>
-            <span>{new Date(c.expiresAt).toLocaleString()}</span>
+          <p className="text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
+            <span className="text-ink-subtle">Expires at:</span>
+            <span className="font-mono text-xs tabular-nums">
+              {new Date(c.expiresAt).toLocaleString()}
+            </span>
           </p>
         )}
       </div>
       <button
         onClick={() => handleRevoke(c._id)}
         disabled={revoking.has(c._id)}
-        className="btn-danger text-sm py-1.5 px-3 w-full"
+        className="btn-danger btn-sm min-h-[40px] w-full sm:w-auto sm:px-5"
       >
-        {revoking.has(c._id) ? 'Revoking…' : <><XCircle className="w-3.5 h-3.5 mr-1.5" /> Revoke Access</>}
+        {revoking.has(c._id) ? 'Revoking…' : <><XCircle className="w-3.5 h-3.5 shrink-0" /> Revoke Access</>}
       </button>
     </div>
   );
@@ -340,24 +349,18 @@ export default function PatientConsentManager() {
     return (
       <div
         key={c._id}
-        className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border border-slate-200 bg-white border-l-4 border-l-slate-400"
+        className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-prana-border bg-prana-25 border-l-4 border-l-slate-300 min-w-0"
       >
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-slate-900 truncate">
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-display font-semibold text-prana-900 truncate">
             {formatConsentParty(c)}
           </div>
-          <div className="text-xs text-slate-500 truncate">
+          <div className="text-xs text-ink-muted truncate mt-0.5 tabular-nums">
             {c.hospitalName ? `${c.hospitalName} • ` : ''}
             {isRevoked ? `Revoked ${dateText}` : `Expired ${dateText}`}
           </div>
         </div>
-        <span
-          className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-            isRevoked
-              ? 'bg-red-50 text-red-700 border-red-100'
-              : 'bg-slate-100 text-slate-600 border-slate-200'
-          }`}
-        >
+        <span className={isRevoked ? 'badge-danger capitalize shrink-0' : 'badge-neutral capitalize shrink-0'}>
           {c.effectiveStatus}
         </span>
       </div>
@@ -372,41 +375,41 @@ export default function PatientConsentManager() {
     return (
       <div
         key={l._id || `${l.action}-${l.createdAt}-${l.actorId}`}
-        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 border-l-4 ${meta.borderClass}`}
+        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 border-l-4 ${meta.borderClass} min-w-0`}
       >
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0 space-y-1 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${meta.badgeClass}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-display font-semibold border ${meta.badgeClass}`}
             >
-              <Icon className="w-3 h-3" />
+              <Icon className="w-3 h-3 shrink-0" />
               {meta.label}
             </span>
             {l.count > 1 && (
-              <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-semibold">
+              <span className="px-2 py-0.5 rounded-full bg-prana-900 text-white text-[11px] font-mono tabular-nums font-semibold">
                 ×{l.count}
               </span>
             )}
             {meta.category === 'emergency' && (
-              <span className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800">
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-display font-semibold bg-rose-100 text-rose-800">
                 Alert
               </span>
             )}
             {l.method && (
-              <span className="text-[11px] text-slate-400">via {l.method}</span>
+              <span className="text-[11px] text-ink-subtle">via {l.method}</span>
             )}
           </div>
-          <p className="text-xs text-slate-700 truncate">
-            <span className="font-medium text-slate-900">{actorDisplay}</span>
+          <p className="text-xs text-ink-muted truncate">
+            <span className="font-semibold text-prana-900">{actorDisplay}</span>
             {l.hospitalName && l.actorType === 'doctor' && (
-              <span className="text-slate-500"> • {l.hospitalName}</span>
+              <span className="text-ink-muted"> • {l.hospitalName}</span>
             )}
             {l.targetPatientName && l.targetId === user?.patientId && (
-              <span className="text-slate-400"> • {l.targetPatientName}</span>
+              <span className="text-ink-subtle"> • {l.targetPatientName}</span>
             )}
           </p>
         </div>
-        <span className="shrink-0 text-[11px] text-slate-400 whitespace-nowrap">
+        <span className="shrink-0 font-mono text-[11px] text-ink-subtle tabular-nums whitespace-nowrap">
           {new Date(l.createdAt).toLocaleString()}
         </span>
       </div>
@@ -415,42 +418,39 @@ export default function PatientConsentManager() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Consent &amp; Access</h2>
-          <p className="text-slate-600 mt-1">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">Consent &amp; Access</h2>
+          <p className="page-subtitle">
             Manage who can access your medical records.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
           <button
             onClick={() => navigate('/dashboard/patient')}
-            className="btn-outline text-sm py-1.5 px-3"
+            className="btn-outline btn-sm min-h-[40px]"
           >
-            <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
           </button>
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="btn-outline text-sm py-1.5 px-3"
+            className="btn-outline btn-sm min-h-[40px]"
           >
-            {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       </div>
 
       {/* Section switcher */}
-      <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap">
         {sections.map((s) => (
           <button
             key={s.id}
             type="button"
             onClick={() => setActiveSection(s.id)}
-            className={
-              activeSection === s.id
-                ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-prana-600 text-white'
-                : 'px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
-            }
+            className={activeSection === s.id ? 'tab-pill-active' : 'tab-pill-idle'}
           >
             {s.label}
           </button>
@@ -458,49 +458,53 @@ export default function PatientConsentManager() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+        <div className="alert-error">
           {error}
         </div>
       )}
 
       {showPending && (
-        <div className="card">
-          <h3 className="font-bold text-slate-900 mb-3">Pending Requests</h3>
-          <p className="text-sm text-slate-600 mb-3">
-            Doctors have requested access to your records. Approve or reject below.
-          </p>
+        <div className="card space-y-4">
+          <div>
+            <h3 className="font-display font-bold text-prana-900 text-lg">Pending Requests</h3>
+            <p className="text-sm text-ink-muted mt-0.5">
+              Doctors have requested access to your records. Approve or reject below.
+            </p>
+          </div>
           {pendingConsents.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-4">
+            <p className="text-sm text-ink-subtle text-center py-6 bg-prana-mint rounded-xl border border-dashed border-prana-border">
               No pending consent requests.
             </p>
           ) : (
-            pendingConsents.map(renderPendingItem)
+            <div className="space-y-3">{pendingConsents.map(renderPendingItem)}</div>
           )}
         </div>
       )}
 
       {showActive && (
-        <div className="card">
-          <h3 className="font-bold text-slate-900 mb-3">Active Consents</h3>
-          <p className="text-sm text-slate-600 mb-3">
-            Doctors/hospitals with active access to your records.
-          </p>
+        <div className="card space-y-4">
+          <div>
+            <h3 className="font-display font-bold text-prana-900 text-lg">Active Consents</h3>
+            <p className="text-sm text-ink-muted mt-0.5">
+              Doctors/hospitals with active access to your records.
+            </p>
+          </div>
           {activeConsents.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-4">
+            <p className="text-sm text-ink-subtle text-center py-6 bg-prana-mint rounded-xl border border-dashed border-prana-border">
               No active consents. Use the QR Generator to share access with a doctor.
             </p>
           ) : (
-            activeConsents.map(renderActiveItem)
+            <div className="space-y-3">{activeConsents.map(renderActiveItem)}</div>
           )}
         </div>
       )}
 
       {showHistory && (
-        <div className="card space-y-3">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="card space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-900">Expired &amp; Revoked</h3>
-              <p className="text-sm text-slate-600">
+              <h3 className="font-display font-bold text-prana-900 text-lg">Expired &amp; Revoked</h3>
+              <p className="text-sm text-ink-muted mt-0.5">
                 Consents that are no longer active.
               </p>
             </div>
@@ -519,8 +523,8 @@ export default function PatientConsentManager() {
                   }}
                   className={
                     historyFilter === tab.id
-                      ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white'
-                      : 'px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      ? 'min-h-[36px] px-3 py-1 rounded-full text-xs font-display font-semibold bg-prana-900 text-white'
+                      : 'min-h-[36px] px-3 py-1 rounded-full text-xs font-display font-medium bg-prana-mint text-ink-muted border border-prana-border hover:bg-prana-sage'
                   }
                 >
                   {tab.label}
@@ -530,41 +534,43 @@ export default function PatientConsentManager() {
           </div>
 
           {inactiveConsents.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={historyQuery}
                   onChange={(e) => setHistoryQuery(e.target.value)}
                   placeholder="Search doctor, ID, or hospital..."
-                  className="input text-xs pl-8 py-1.5"
+                  className="input text-sm pl-10"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setHistorySort((s) => (s === 'newest' ? 'oldest' : 'newest'))}
-                className="btn-outline text-xs py-1.5 px-2.5 inline-flex items-center gap-1"
-              >
-                <ArrowUpDown className="w-3 h-3" />
-                {historySort === 'newest' ? 'Newest' : 'Oldest'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDedupeHistory((d) => !d)}
-                className={
-                  dedupeHistory
-                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-prana-50 text-prana-700 border border-prana-200'
-                    : 'btn-outline text-xs py-1.5 px-2.5'
-                }
-              >
-                {dedupeHistory ? 'Showing unique' : 'Hide repeats'}
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setHistorySort((s) => (s === 'newest' ? 'oldest' : 'newest'))}
+                  className="btn-outline btn-sm min-h-[40px]"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                  {historySort === 'newest' ? 'Newest' : 'Oldest'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDedupeHistory((d) => !d)}
+                  className={
+                    dedupeHistory
+                      ? 'min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-display font-semibold bg-prana-50 text-prana-700 border border-prana-300'
+                      : 'btn-outline btn-sm min-h-[40px]'
+                  }
+                >
+                  {dedupeHistory ? 'Showing unique' : 'Hide repeats'}
+                </button>
+              </div>
             </div>
           )}
 
           {visibleInactiveConsents.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-4">
+            <p className="text-sm text-ink-subtle text-center py-6 bg-prana-mint rounded-xl border border-dashed border-prana-border">
               {inactiveConsents.length === 0
                 ? 'No expired or revoked consents.'
                 : 'No matching expired or revoked consents.'}
@@ -577,7 +583,7 @@ export default function PatientConsentManager() {
             <button
               type="button"
               onClick={() => setShowAllHistory((v) => !v)}
-              className="text-xs font-semibold text-prana-700 hover:underline"
+              className="text-xs font-display font-semibold text-prana-700 hover:underline min-h-[36px]"
             >
               {showAllHistory
                 ? 'Show less'
@@ -588,17 +594,17 @@ export default function PatientConsentManager() {
       )}
 
       {showAudit && (
-        <div className="card space-y-3">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="card space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-900">Access History</h3>
-              <p className="text-sm text-slate-600">
+              <h3 className="font-display font-bold text-prana-900 text-lg">Access History</h3>
+              <p className="text-sm text-ink-muted mt-0.5">
                 Who accessed your records, consents, or emergency summary and when.
               </p>
             </div>
-            <div className="flex gap-2 flex-wrap">
+            <div className="grid grid-cols-2 sm:flex gap-2">
               <select
-                className="input text-xs py-1.5"
+                className="input text-xs py-2 min-h-[40px]"
                 value={logFilter}
                 onChange={(e) => {
                   setLogFilter(e.target.value);
@@ -611,7 +617,7 @@ export default function PatientConsentManager() {
                 <option value="consents">Consents</option>
               </select>
               <select
-                className="input text-xs py-1.5"
+                className="input text-xs py-2 min-h-[40px]"
                 value={roleFilter}
                 onChange={(e) => {
                   setRoleFilter(e.target.value);
@@ -627,15 +633,15 @@ export default function PatientConsentManager() {
           </div>
 
           {filteredLogs.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={logQuery}
                   onChange={(e) => setLogQuery(e.target.value)}
                   placeholder="Search doctor, hospital, or event..."
-                  className="input text-xs pl-8 py-1.5"
+                  className="input text-sm pl-10"
                 />
               </div>
               <button
@@ -643,8 +649,8 @@ export default function PatientConsentManager() {
                 onClick={() => setGroupBurstLogs((g) => !g)}
                 className={
                   groupBurstLogs
-                    ? 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-prana-50 text-prana-700 border border-prana-200'
-                    : 'btn-outline text-xs py-1.5 px-2.5'
+                    ? 'min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-display font-semibold bg-prana-50 text-prana-700 border border-prana-300 self-start sm:self-auto'
+                    : 'btn-outline btn-sm min-h-[40px] self-start sm:self-auto'
                 }
               >
                 {groupBurstLogs ? 'Grouped bursts' : 'Raw events'}
@@ -653,11 +659,11 @@ export default function PatientConsentManager() {
           )}
 
           {visibleLogs.length === 0 ? (
-            <p className="text-sm text-slate-500 text-center py-4">
+            <p className="text-sm text-ink-subtle text-center py-6 bg-prana-mint rounded-xl border border-dashed border-prana-border">
               No access events match the selected filters.
             </p>
           ) : (
-            <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <div className="divide-y divide-prana-border/70 rounded-2xl border border-prana-border bg-white overflow-hidden">
               {visibleLogs.map(renderAuditItem)}
             </div>
           )}
@@ -666,7 +672,7 @@ export default function PatientConsentManager() {
             <button
               type="button"
               onClick={() => setShowAllLogs((v) => !v)}
-              className="text-xs font-semibold text-prana-700 hover:underline"
+              className="text-xs font-display font-semibold text-prana-700 hover:underline min-h-[36px]"
             >
               {showAllLogs ? 'Show less' : `Show all (${displayLogs.length})`}
             </button>

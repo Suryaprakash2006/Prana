@@ -14,12 +14,12 @@ function PasswordInput({ label, value, onChange, minLength }) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <div>
+    <div className="min-w-0">
       <label className="label">{label}</label>
       <div className="relative">
         <input
           type={visible ? 'text' : 'password'}
-          className="input pr-10"
+          className="input pr-11"
           value={value}
           onChange={onChange}
           minLength={minLength}
@@ -29,7 +29,7 @@ function PasswordInput({ label, value, onChange, minLength }) {
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? `Hide ${label}` : `Show ${label}`}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-prana-900 hover:bg-prana-50 focus-outline"
         >
           {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
@@ -159,33 +159,35 @@ export default function AccountSettings() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Account Settings</h2>
-          <p className="text-slate-600 mt-1">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">Account Settings</h2>
+          <p className="page-subtitle">
             Review and update your registered details or change your password.
           </p>
         </div>
         <button
           type="button"
           onClick={() => navigate(DASHBOARD_PATH[role] || '/')}
-          className="btn-outline text-sm py-1.5 px-3"
+          className="btn-outline btn-sm min-h-[40px] self-start sm:self-auto"
         >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
         </button>
       </div>
 
-      <form onSubmit={handleSaveProfile} className="card space-y-4">
-        <h3 className="font-bold text-slate-900">Update Details</h3>
+      <form onSubmit={handleSaveProfile} className="card space-y-5">
+        <h3 className="font-display font-bold text-prana-900 text-lg pb-3 border-b border-prana-border/70">
+          Update Details
+        </h3>
 
         {profileErr && (
-          <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+          <div className="alert-error">
             {profileErr}
           </div>
         )}
         {profileMsg && (
-          <div className="p-3 rounded-lg bg-prana-50 border border-prana-100 text-sm text-prana-700 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" /> {profileMsg}
+          <div className="alert-success flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> {profileMsg}
           </div>
         )}
 
@@ -203,7 +205,7 @@ export default function AccountSettings() {
             <div>
               <label className="label">Phone</label>
               <input
-                className="input"
+                className="input font-mono tabular-nums text-sm"
                 value={profile.phone || ''}
                 onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                 required
@@ -261,7 +263,7 @@ export default function AccountSettings() {
             <div>
               <label className="label">Phone</label>
               <input
-                className="input"
+                className="input font-mono tabular-nums text-sm"
                 value={profile.phone || ''}
                 onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                 required
@@ -337,7 +339,7 @@ export default function AccountSettings() {
             <div>
               <label className="label">CEA Registration Number</label>
               <input
-                className="input"
+                className="input font-mono text-sm"
                 value={profile.ceaRegistrationNumber || ''}
                 onChange={(e) =>
                   setProfile({ ...profile, ceaRegistrationNumber: e.target.value })
@@ -348,7 +350,7 @@ export default function AccountSettings() {
             <div>
               <label className="label">Contact Phone</label>
               <input
-                className="input"
+                className="input font-mono tabular-nums text-sm"
                 value={profile.contact?.phone || ''}
                 onChange={(e) =>
                   setProfile({
@@ -414,7 +416,7 @@ export default function AccountSettings() {
             <div>
               <label className="label">Pincode</label>
               <input
-                className="input"
+                className="input font-mono tabular-nums text-sm"
                 value={profile.location?.pincode || ''}
                 onChange={(e) =>
                   setProfile({
@@ -427,23 +429,27 @@ export default function AccountSettings() {
           </div>
         )}
 
-        <button type="submit" disabled={savingProfile} className="btn-primary text-sm py-2 px-4">
-          <Save className="w-4 h-4 mr-1.5" />
-          {savingProfile ? 'Saving…' : 'Save Details'}
-        </button>
+        <div className="pt-1">
+          <button type="submit" disabled={savingProfile} className="btn-primary w-full sm:w-auto px-6">
+            <Save className="w-4 h-4 shrink-0" />
+            {savingProfile ? 'Saving…' : 'Save Details'}
+          </button>
+        </div>
       </form>
 
-      <form onSubmit={handleUpdatePassword} className="card space-y-4">
-        <h3 className="font-bold text-slate-900">Update Password</h3>
+      <form onSubmit={handleUpdatePassword} className="card space-y-5">
+        <h3 className="font-display font-bold text-prana-900 text-lg pb-3 border-b border-prana-border/70">
+          Update Password
+        </h3>
 
         {pwdErr && (
-          <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+          <div className="alert-error">
             {pwdErr}
           </div>
         )}
         {pwdMsg && (
-          <div className="p-3 rounded-lg bg-prana-50 border border-prana-100 text-sm text-prana-700 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" /> {pwdMsg}
+          <div className="alert-success flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> {pwdMsg}
           </div>
         )}
 
@@ -467,10 +473,12 @@ export default function AccountSettings() {
           />
         </div>
 
-        <button type="submit" disabled={savingPwd} className="btn-outline text-sm py-2 px-4">
-          <KeyRound className="w-4 h-4 mr-1.5" />
-          {savingPwd ? 'Updating…' : 'Update Password'}
-        </button>
+        <div className="pt-1">
+          <button type="submit" disabled={savingPwd} className="btn-outline w-full sm:w-auto px-6">
+            <KeyRound className="w-4 h-4 shrink-0" />
+            {savingPwd ? 'Updating…' : 'Update Password'}
+          </button>
+        </div>
       </form>
     </div>
   );

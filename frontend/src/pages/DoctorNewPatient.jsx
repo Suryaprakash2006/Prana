@@ -14,18 +14,18 @@ const getUploadLabel = (att, idx) =>
 const UploadStrip = ({ uploads = [], onRemove }) => {
   if (!uploads.length) return null;
   return (
-    <div className="flex flex-wrap gap-3 pt-1">
+    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 pt-1">
       {uploads.map((att, idx) => {
         const url = getUploadUrl(att);
         if (!url) return null;
         return (
           <div
             key={att?.publicId || url || idx}
-            className="relative w-28 rounded-lg overflow-hidden border border-slate-200 bg-slate-50"
+            className="relative sm:w-28 rounded-xl overflow-hidden border border-prana-border bg-white shadow-card"
           >
             <a href={url} target="_blank" rel="noreferrer" className="block">
-              <img src={url} alt={getUploadLabel(att, idx)} className="w-28 h-20 object-cover" />
-              <div className="px-2 py-1 text-[11px] text-slate-600 truncate">
+              <img src={url} alt={getUploadLabel(att, idx)} className="w-full sm:w-28 h-20 object-cover" />
+              <div className="px-2 py-1 text-[11px] text-ink-muted truncate">
                 {getUploadLabel(att, idx)}
               </div>
             </a>
@@ -34,9 +34,9 @@ const UploadStrip = ({ uploads = [], onRemove }) => {
                 type="button"
                 onClick={() => onRemove(idx)}
                 aria-label="Remove attachment"
-                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/75 text-white flex items-center justify-center hover:bg-slate-900"
+                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-prana-950/80 text-white flex items-center justify-center hover:bg-prana-950"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -266,57 +266,65 @@ export default function DoctorNewPatient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">New Patient</h2>
-          <p className="text-slate-600 mt-1">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">New Patient</h2>
+          <p className="page-subtitle">
             Request consent to access a patient's records.
           </p>
         </div>
         <button
           onClick={() => navigate('/dashboard/doctor')}
-          className="btn-outline text-sm py-1.5 px-3"
+          className="btn-outline btn-sm min-h-[40px] self-start sm:self-auto"
         >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
         </button>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+        <div className="alert-error">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="p-3 rounded-lg bg-prana-50 border border-prana-100 text-sm text-prana-700">
+        <div className="alert-success">
           {success}
         </div>
       )}
 
       {!consentStatus && (
-        <div className="card">
-          <h3 className="font-bold text-slate-900 mb-3">Enter Patient Consent Request</h3>
-          <p className="text-sm text-slate-600 mb-4">
-            Request consent from a patient to access their records. You can scan
-            their QR code with your camera, paste the QR payload, or enter their patient ID.
-          </p>
+        <div className="card space-y-5 max-w-2xl mx-auto">
+          <div>
+            <h3 className="font-display font-bold text-prana-900 text-lg">
+              Enter Patient Consent Request
+            </h3>
+            <p className="text-sm text-ink-muted mt-1 leading-relaxed">
+              Request consent from a patient to access their records. You can scan
+              their QR code with your camera, paste the QR payload, or enter their patient ID.
+            </p>
+          </div>
 
-          <div className="flex gap-2 mb-4">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-full bg-prana-mint border border-prana-border">
             <button
               type="button"
               onClick={() => setMode('qr')}
-              className={mode === 'qr'
-                ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-prana-600 text-white'
-                : 'flex-1 py-2 rounded-lg text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'}
+              className={
+                mode === 'qr'
+                  ? 'min-h-[40px] px-3 rounded-full text-sm font-display font-semibold bg-prana-600 text-white shadow-sm'
+                  : 'min-h-[40px] px-3 rounded-full text-sm font-display font-medium text-ink-muted hover:text-prana-900'
+              }
             >
               Scan QR
             </button>
             <button
               type="button"
               onClick={() => setMode('patient_id')}
-              className={mode === 'patient_id'
-                ? 'flex-1 py-2 rounded-lg text-sm font-medium bg-prana-600 text-white'
-                : 'flex-1 py-2 rounded-lg text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'}
+              className={
+                mode === 'patient_id'
+                  ? 'min-h-[40px] px-3 rounded-full text-sm font-display font-semibold bg-prana-600 text-white shadow-sm'
+                  : 'min-h-[40px] px-3 rounded-full text-sm font-display font-medium text-ink-muted hover:text-prana-900'
+              }
             >
               Enter Patient ID
             </button>
@@ -326,26 +334,26 @@ export default function DoctorNewPatient() {
             <form onSubmit={handleQRSubmit} className="space-y-4">
               <QrCameraScanner active={mode === 'qr' && !consentStatus} onScan={handleCameraScan} />
               <div>
-                <label className="label">Or Paste QR Payload (Fallback)</label>
+                <label className="label" htmlFor="qrPayload">Or Paste QR Payload (Fallback)</label>
                 <textarea
                   id="qrPayload"
-                  className="input h-24"
+                  className="input h-24 font-mono text-xs"
                   placeholder="Paste the QR code payload here (JSON with patientId)..."
                   value={qrPayload}
                   onChange={(e) => setQrPayload(e.target.value)}
                 />
               </div>
-              <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
-                {loading ? 'Processing…' : <><Shield className="w-3.5 h-3.5 mr-1.5" /> Request Consent via QR</>}
+              <button type="submit" disabled={loading} className="btn-primary w-full min-h-[44px]">
+                {loading ? 'Processing…' : <><Shield className="w-4 h-4 shrink-0" /> Request Consent via QR</>}
               </button>
             </form>
           ) : (
-            <form onSubmit={handlePatientIdSubmit} className="space-y-3">
+            <form onSubmit={handlePatientIdSubmit} className="space-y-4">
               <div>
-                <label className="label">Patient ID (10-digit) *</label>
+                <label className="label" htmlFor="patientIdInput">Patient ID (10-digit) *</label>
                 <input
                   id="patientIdInput"
-                  className="input font-mono text-sm"
+                  className="input font-mono tabular-nums text-sm"
                   placeholder="e.g. 1234567890"
                   maxLength="10"
                   value={patientId}
@@ -353,8 +361,8 @@ export default function DoctorNewPatient() {
                   required
                 />
               </div>
-              <button type="submit" disabled={loading || !patientId} className="btn-primary w-full py-2.5">
-                {loading ? 'Requesting…' : <><UserPlus className="w-3.5 h-3.5 mr-1.5" /> Request Consent</>}
+              <button type="submit" disabled={loading || !patientId} className="btn-primary w-full min-h-[44px]">
+                {loading ? 'Requesting…' : <><UserPlus className="w-4 h-4 shrink-0" /> Request Consent</>}
               </button>
             </form>
           )}
@@ -362,24 +370,28 @@ export default function DoctorNewPatient() {
       )}
 
       {consentStatus === 'pending' && (
-        <div className="card bg-yellow-50 border border-yellow-100">
+        <div className="rounded-2xl bg-prana-gold-soft border border-prana-gold/70 p-5 space-y-4">
           <div className="flex items-start gap-3">
-            <Clock className="w-5 h-5 text-yellow-700 mt-0.5" />
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Pending Patient Approval</h3>
-              <p className="text-sm text-slate-600 mt-1">
-                Consent request sent to patient {patientId}. Records and visit entry stay locked until approved.
+            <Clock className="w-5 h-5 text-prana-gold-ink mt-0.5 shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-display font-bold text-prana-900 text-base">
+                Pending Patient Approval
+              </h3>
+              <p className="text-sm text-prana-gold-ink/90 mt-1 leading-relaxed">
+                Consent request sent to patient{' '}
+                <span className="font-mono font-semibold">{patientId}</span>. Records and visit
+                entry stay locked until approved.
               </p>
             </div>
           </div>
-          <div className="mt-4 flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => refreshConsentAndRecords(patientId)}
-              className="btn-primary text-sm py-1.5 px-3"
+              className="btn-primary btn-sm min-h-[40px]"
             >
               Check Approval Status
             </button>
-            <button onClick={resetFlow} className="btn-outline text-sm py-1.5 px-3">
+            <button onClick={resetFlow} className="btn-outline btn-sm min-h-[40px]">
               Start Over
             </button>
           </div>
@@ -388,84 +400,112 @@ export default function DoctorNewPatient() {
 
       {consentStatus === 'approved' && (
         <>
-          <div className="card bg-prana-50 border border-prana-100">
+          <div className="rounded-2xl bg-prana-50 border border-prana-200 p-5 space-y-4">
             <div className="flex items-start gap-3">
-              <Shield className="w-5 h-5 text-prana-700 mt-0.5" />
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">Consent Approved</h3>
-                <p className="text-sm text-slate-600 mt-1">
-                  You have 24-hour access to patient {patientId}'s records.
+              <Shield className="w-5 h-5 text-prana-700 mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-prana-900 text-base">Consent Approved</h3>
+                <p className="text-sm text-ink-muted mt-1">
+                  You have 24-hour access to patient{' '}
+                  <span className="font-mono font-semibold text-prana-800">{patientId}</span>'s records.
                 </p>
               </div>
             </div>
-            <div className="mt-4 flex gap-2">
-              <button onClick={resetFlow} className="btn-outline text-sm py-1.5 px-3">
+            <div className="flex flex-wrap gap-2">
+              <button onClick={resetFlow} className="btn-outline btn-sm min-h-[40px]">
                 Start Over
               </button>
               <button
                 onClick={() => navigate('/dashboard/doctor/previous-patients')}
-                className="btn-primary text-sm py-1.5 px-3"
+                className="btn-primary btn-sm min-h-[40px]"
               >
                 View Previous Patients
               </button>
             </div>
           </div>
 
-          <div className="card">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-              <h3 className="font-bold text-slate-900">Patient Records</h3>
-              <p className="text-xs text-slate-600">
-                {patientName ? <span className="font-medium text-slate-800">{patientName}</span> : 'Patient'}{' '}
-                <span className="font-mono">({patientId})</span>
+          <div className="card space-y-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-prana-border/80">
+              <h3 className="font-display font-bold text-prana-900 text-lg">Patient Records</h3>
+              <p className="text-xs text-ink-muted">
+                {patientName ? <span className="font-display font-semibold text-prana-900">{patientName}</span> : 'Patient'}{' '}
+                <span className="font-mono tabular-nums">({patientId})</span>
               </p>
             </div>
 
             {emergencySummary && (
-              <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-slate-800 space-y-1">
-                <div className="font-semibold text-amber-900">Allergy &amp; Emergency Summary</div>
-                <div><span className="font-medium">Allergies:</span> {emergencySummary.allergies || 'None recorded'}</div>
-                <div><span className="font-medium">Blood Group:</span> {emergencySummary.bloodGroup || '—'}</div>
-                <div><span className="font-medium">Chronic Conditions:</span> {emergencySummary.chronicConditions || '—'}</div>
-                <div><span className="font-medium">Emergency Contact:</span> {emergencySummary.emergencyContact || '—'}</div>
+              <div className="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 border-l-4 border-l-rose-500 text-xs sm:text-sm text-ink space-y-1.5">
+                <div className="font-display font-bold text-rose-800">
+                  Allergy &amp; Emergency Summary
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1">
+                  <div>
+                    <span className="font-semibold text-rose-700/80 block text-[11px]">Allergies</span>
+                    <span>{emergencySummary.allergies || 'None recorded'}</span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-rose-700/80 block text-[11px]">Blood Group</span>
+                    <span className="font-display font-bold">{emergencySummary.bloodGroup || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-rose-700/80 block text-[11px]">Chronic Conditions</span>
+                    <span>{emergencySummary.chronicConditions || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-rose-700/80 block text-[11px]">Emergency Contact</span>
+                    <span className="font-mono tabular-nums">{emergencySummary.emergencyContact || '—'}</span>
+                  </div>
+                </div>
               </div>
             )}
 
             {records.length === 0 ? (
-              <p className="text-sm text-slate-500 text-center py-4">
+              <p className="text-sm text-ink-subtle text-center py-6 bg-prana-mint rounded-xl border border-dashed border-prana-border">
                 No records found for this patient.
               </p>
             ) : (
-              records.map((r) => (
-                <div key={r._id} className="card p-4 border-l-4 border-l-slate-400 mb-3">
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
-                      <h4 className="font-bold text-slate-900">{r.diagnosis || 'Untitled Record'}</h4>
-                      <p className="text-xs text-slate-500">
-                        {new Date(r.visitDate || r.createdAt).toLocaleDateString()}
-                      </p>
+              <div className="space-y-3">
+                {records.map((r) => (
+                  <div
+                    key={r._id}
+                    className="rounded-xl border border-prana-border border-l-4 border-l-prana-400 bg-prana-25 p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h4 className="font-display font-bold text-prana-900">
+                          {r.diagnosis || 'Untitled Record'}
+                        </h4>
+                        <p className="text-xs text-ink-subtle tabular-nums mt-0.5">
+                          {new Date(r.visitDate || r.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="space-y-1 text-sm text-slate-600">
-                    {r.problems && <p className="whitespace-pre-wrap">{r.problems}</p>}
-                    <MedicationTable medicationList={r.medicationList} legacyText={r.medications} />
-                    {r.testsPerformed && <p className="whitespace-pre-wrap">{r.testsPerformed}</p>}
-                    {r.reportSummary && <p className="whitespace-pre-wrap">{r.reportSummary}</p>}
-                  </div>
-                  {r.reportUploads?.length > 0 && (
-                    <div className="mt-3">
-                      <label className="label text-xs uppercase">Attachments</label>
-                      <UploadStrip uploads={r.reportUploads} />
+                    <div className="space-y-1.5 text-sm text-ink-muted">
+                      {r.problems && <p className="whitespace-pre-wrap leading-relaxed">{r.problems}</p>}
+                      <MedicationTable medicationList={r.medicationList} legacyText={r.medications} />
+                      {r.testsPerformed && <p className="whitespace-pre-wrap leading-relaxed">{r.testsPerformed}</p>}
+                      {r.reportSummary && <p className="whitespace-pre-wrap leading-relaxed">{r.reportSummary}</p>}
                     </div>
-                  )}
-                </div>
-              ))
+                    {r.reportUploads?.length > 0 && (
+                      <div className="pt-2">
+                        <label className="text-xs font-display font-semibold text-prana-800 block mb-1">
+                          Attachments
+                        </label>
+                        <UploadStrip uploads={r.reportUploads} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
 
-            <div className="mt-4 pt-4 border-t border-slate-200">
-              <h4 className="font-bold text-slate-900 mb-3">Create New Visit Record</h4>
-              <form onSubmit={handleRecordSave} className="space-y-3">
+            <div className="pt-5 border-t border-prana-border space-y-4">
+              <h4 className="font-display font-bold text-prana-900 text-lg">
+                Create New Visit Record
+              </h4>
+              <form onSubmit={handleRecordSave} className="space-y-4">
                 <div>
-                  <label className="label">Diagnosis *</label>
+                  <label className="label" htmlFor="recordDiagnosis">Diagnosis *</label>
                   <input
                     id="recordDiagnosis"
                     className="input"
@@ -475,7 +515,7 @@ export default function DoctorNewPatient() {
                   />
                 </div>
                 <div>
-                  <label className="label">Problems</label>
+                  <label className="label" htmlFor="recordProblems">Problems</label>
                   <textarea
                     id="recordProblems"
                     className="input h-24"
@@ -489,7 +529,7 @@ export default function DoctorNewPatient() {
                   onChange={(medicationList) => setDraft({ ...draft, medicationList })}
                 />
                 <div>
-                  <label className="label">Legacy Medications Note (optional)</label>
+                  <label className="label" htmlFor="recordMedications">Legacy Medications Note (optional)</label>
                   <input
                     id="recordMedications"
                     className="input"
@@ -499,7 +539,7 @@ export default function DoctorNewPatient() {
                   />
                 </div>
                 <div>
-                  <label className="label">Tests Performed</label>
+                  <label className="label" htmlFor="recordTests">Tests Performed</label>
                   <input
                     id="recordTests"
                     className="input"
@@ -509,7 +549,7 @@ export default function DoctorNewPatient() {
                   />
                 </div>
                 <div>
-                  <label className="label">Report Summary</label>
+                  <label className="label" htmlFor="recordSummary">Report Summary</label>
                   <textarea
                     id="recordSummary"
                     className="input h-24"
@@ -518,9 +558,9 @@ export default function DoctorNewPatient() {
                     placeholder="Enter report summary..."
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="label flex items-center gap-1.5">
-                    <Upload className="w-4 h-4" />
+                <div className="space-y-2.5 p-4 rounded-2xl bg-prana-mint border border-prana-border">
+                  <label className="label mb-0 flex items-center gap-1.5">
+                    <Upload className="w-4 h-4 text-prana-600 shrink-0" />
                     Report Images (JPG / PNG only, auto-compressed)
                   </label>
                   <input
@@ -532,10 +572,10 @@ export default function DoctorNewPatient() {
                       handleImageUpload(e.target.files);
                       e.target.value = '';
                     }}
-                    className="block text-sm text-slate-600"
+                    className="block w-full text-sm text-ink-muted file:mr-3 file:py-2 file:px-4 file:rounded-full file:border file:border-prana-border file:text-xs file:font-display file:font-semibold file:bg-white file:text-prana-900 hover:file:bg-prana-50"
                   />
                   {uploading && (
-                    <p className="text-xs text-slate-500">Compressing and uploading images…</p>
+                    <p className="text-xs text-ink-muted">Compressing and uploading images…</p>
                   )}
                   <UploadStrip
                     uploads={draft.reportUploads}
@@ -547,11 +587,11 @@ export default function DoctorNewPatient() {
                     }
                   />
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                   <button
                     type="submit"
                     disabled={loading || uploading || !draft.diagnosis}
-                    className="flex-1 btn-primary py-2.5"
+                    className="flex-1 btn-primary min-h-[44px]"
                   >
                     {loading ? 'Saving…' : 'Save Record'}
                   </button>
@@ -559,7 +599,7 @@ export default function DoctorNewPatient() {
                     type="button"
                     onClick={handleDraftSave}
                     disabled={loading || uploading || !draft.diagnosis}
-                    className="flex-1 btn-outline text-sm py-2.5"
+                    className="flex-1 btn-outline min-h-[44px]"
                   >
                     Save Draft
                   </button>

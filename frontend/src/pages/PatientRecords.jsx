@@ -133,39 +133,41 @@ export default function PatientRecords() {
   if (loading) return null;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Medical Records</h2>
-          <p className="text-slate-600 mt-1">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">Medical Records</h2>
+          <p className="page-subtitle">
             Click any visit to expand full clinical notes, medications, and reports.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
           <button
             onClick={() => navigate('/dashboard/patient')}
-            className="btn-outline text-sm py-1.5 px-3"
+            className="btn-outline btn-sm min-h-[40px]"
           >
-            <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
           </button>
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="btn-outline text-sm py-1.5 px-3"
+            aria-label="Refresh records"
+            className="btn-outline btn-sm min-h-[40px]"
           >
-            {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
       </div>
 
       <EmergencySummaryCard patientId={user.patientId} />
 
-      <div className="card p-3.5 space-y-3">
-        <div className="grid sm:grid-cols-4 gap-2.5">
+      <div className="card p-4 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div className="relative sm:col-span-2">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              className="input pl-9 text-sm py-1.5"
+              className="input pl-10 text-sm"
               placeholder="Search diagnosis, doctor, or hospital..."
               value={diagnosisSearch}
               onChange={(e) => {
@@ -175,7 +177,7 @@ export default function PatientRecords() {
             />
           </div>
           <select
-            className="input text-sm py-1.5"
+            className="input text-sm"
             value={hospitalFilter}
             onChange={(e) => {
               setHospitalFilter(e.target.value);
@@ -188,7 +190,7 @@ export default function PatientRecords() {
             ))}
           </select>
           <select
-            className="input text-sm py-1.5"
+            className="input text-sm"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -201,62 +203,62 @@ export default function PatientRecords() {
           </select>
         </div>
 
-        <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-slate-500">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-1 text-xs text-ink-muted">
+          <div className="flex items-center gap-2 flex-wrap">
             <span>
-              Showing <strong className="text-slate-800">{visibleRecords.length}</strong> of{' '}
-              <strong className="text-slate-800">{filteredRecords.length}</strong>
+              Showing <strong className="text-prana-900 tabular-nums">{visibleRecords.length}</strong> of{' '}
+              <strong className="text-prana-900 tabular-nums">{filteredRecords.length}</strong>
               {hasActiveFilters ? ` (${records.length} total)` : ''}
             </span>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-prana-700 font-semibold hover:underline"
+                className="text-prana-700 font-display font-semibold hover:underline"
               >
                 Reset filters
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setSortOrder((s) => (s === 'newest' ? 'oldest' : 'newest'))}
-              className="btn-outline text-xs py-1 px-2.5 inline-flex items-center gap-1"
+              className="btn-outline btn-sm min-h-[36px]"
             >
-              <ArrowUpDown className="w-3 h-3" />
+              <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
               {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
             </button>
             {visibleRecords.length > 0 && (
-              <>
+              <div className="flex items-center gap-2 pl-1">
                 <button
                   type="button"
                   onClick={expandAllVisible}
-                  className="text-slate-600 hover:text-slate-900 font-medium"
+                  className="text-prana-800 hover:text-prana-600 font-display font-semibold min-h-[36px] px-1"
                 >
                   Expand all
                 </button>
-                <span>•</span>
+                <span className="text-prana-border" aria-hidden="true">|</span>
                 <button
                   type="button"
                   onClick={collapseAll}
-                  className="text-slate-600 hover:text-slate-900 font-medium"
+                  className="text-ink-muted hover:text-prana-900 font-display font-medium min-h-[36px] px-1"
                 >
                   Collapse all
                 </button>
-              </>
+              </div>
             )}
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+        <div className="alert-error">
           {error}
         </div>
       )}
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {visibleRecords.map((r) => {
           const isOpen = expandedIds.has(r._id);
           const medCount = Array.isArray(r.medicationList) ? r.medicationList.length : 0;
@@ -265,51 +267,55 @@ export default function PatientRecords() {
           return (
             <div
               key={r._id}
-              className="rounded-xl border border-slate-200 bg-white border-l-4 border-l-prana-500 overflow-hidden"
+              className={`rounded-2xl border border-prana-border shadow-card bg-white border-l-4 ${
+                r.isDraft ? 'border-l-prana-gold' : 'border-l-prana-500'
+              } overflow-hidden min-w-0`}
             >
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5">
                 <button
                   type="button"
                   onClick={() => toggleExpand(r._id)}
-                  className="flex items-start gap-2.5 text-left min-w-0 flex-1 group"
+                  className="flex items-start gap-2.5 text-left min-w-0 flex-1 group focus-outline rounded-lg"
                   aria-expanded={isOpen}
                 >
-                  {isOpen ? (
-                    <ChevronDown className="w-4 h-4 text-slate-500 mt-1 shrink-0" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4 text-slate-500 mt-1 shrink-0" />
-                  )}
-                  <div className="min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-prana-mint text-prana-700 flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-prana-100 transition-colors">
+                    {isOpen ? (
+                      <ChevronDown className="w-4 h-4" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-slate-900 text-sm sm:text-base truncate group-hover:text-prana-700">
+                      <h3 className="font-display font-bold text-prana-900 text-sm sm:text-base break-words group-hover:text-prana-700">
                         {r.diagnosis || 'Untitled Record'}
                       </h3>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-prana-50 text-prana-700 border border-prana-100 text-[11px] font-semibold">
+                      <span className={r.isDraft ? 'badge-pending' : 'badge-verified'}>
                         {r.isDraft ? 'Draft' : 'Verified'}
                       </span>
                     </div>
-                    <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-slate-500 mt-0.5">
-                      <span className="inline-flex items-center gap-1">
-                        <FileText className="w-3 h-3" />
+                    <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-ink-muted mt-1.5">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <FileText className="w-3.5 h-3.5 text-prana-600 shrink-0" />
                         {new Date(r.visitDate || r.createdAt).toLocaleDateString()}
                       </span>
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <Stethoscope className="w-3 h-3" />
-                        {getDoctorLabel(r)}
+                      <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+                        <Stethoscope className="w-3.5 h-3.5 text-prana-600 shrink-0" />
+                        <span className="truncate">{getDoctorLabel(r)}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <Building2 className="w-3 h-3" />
-                        {getHospitalLabel(r)}
+                      <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+                        <Building2 className="w-3.5 h-3.5 text-prana-600 shrink-0" />
+                        <span className="truncate">{getHospitalLabel(r)}</span>
                       </span>
                       {medCount > 0 && (
-                        <span className="inline-flex items-center gap-1 text-slate-600">
-                          <Pill className="w-3 h-3" />
+                        <span className="inline-flex items-center gap-1 text-prana-800 font-medium">
+                          <Pill className="w-3.5 h-3.5 shrink-0" />
                           {medCount} med{medCount === 1 ? '' : 's'}
                         </span>
                       )}
                       {uploadCount > 0 && (
-                        <span className="inline-flex items-center gap-1 text-slate-600">
-                          <Paperclip className="w-3 h-3" />
+                        <span className="inline-flex items-center gap-1 text-prana-800 font-medium">
+                          <Paperclip className="w-3.5 h-3.5 shrink-0" />
                           {uploadCount} file{uploadCount === 1 ? '' : 's'}
                         </span>
                       )}
@@ -325,58 +331,77 @@ export default function PatientRecords() {
                       hospitalName: r.hospitalName || ''
                     })
                   }
-                  className="btn-outline text-xs py-1 px-2.5 inline-flex items-center gap-1 shrink-0"
+                  className="btn-outline btn-sm min-h-[40px] self-end sm:self-center shrink-0"
                 >
-                  <Download className="w-3.5 h-3.5" /> PDF
+                  <Download className="w-3.5 h-3.5 shrink-0" /> PDF
                 </button>
               </div>
 
               {isOpen && (
-                <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/40 space-y-3">
+                <div className="px-4 sm:px-5 pb-5 pt-4 border-t border-prana-border/80 bg-prana-25 space-y-4">
                   {r.vitals && (
                     <div>
-                      <label className="label text-xs uppercase">Vitals</label>
-                      <p className="text-sm text-slate-700">{r.vitals}</p>
+                      <label className="text-xs font-display font-semibold text-prana-800 block mb-1">
+                        Vitals
+                      </label>
+                      <p className="text-sm text-ink leading-relaxed">{r.vitals}</p>
                     </div>
                   )}
                   {r.problems && (
                     <div>
-                      <label className="label text-xs uppercase">Problems</label>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{r.problems}</p>
+                      <label className="text-xs font-display font-semibold text-prana-800 block mb-1">
+                        Problems
+                      </label>
+                      <p className="text-sm text-ink-muted whitespace-pre-wrap leading-relaxed">
+                        {r.problems}
+                      </p>
                     </div>
                   )}
                   {(r.medicationList?.length > 0 || r.medications) && (
                     <div>
-                      <label className="label text-xs uppercase">Medications</label>
+                      <label className="text-xs font-display font-semibold text-prana-800 block mb-1">
+                        Medications
+                      </label>
                       <MedicationTable medicationList={r.medicationList} legacyText={r.medications} />
                     </div>
                   )}
                   {r.testsPerformed && (
                     <div>
-                      <label className="label text-xs uppercase">Tests Performed</label>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{r.testsPerformed}</p>
+                      <label className="text-xs font-display font-semibold text-prana-800 block mb-1">
+                        Tests Performed
+                      </label>
+                      <p className="text-sm text-ink-muted whitespace-pre-wrap leading-relaxed">
+                        {r.testsPerformed}
+                      </p>
                     </div>
                   )}
                   {r.reportSummary && (
                     <div>
-                      <label className="label text-xs uppercase">Report Summary</label>
-                      <p className="text-sm text-slate-700 whitespace-pre-wrap">{r.reportSummary}</p>
+                      <label className="text-xs font-display font-semibold text-prana-800 block mb-1">
+                        Report Summary
+                      </label>
+                      <p className="text-sm text-ink-muted whitespace-pre-wrap leading-relaxed">
+                        {r.reportSummary}
+                      </p>
                     </div>
                   )}
 
                   {(r.reportUploads?.length > 0 || r.tags?.length > 0) && (
-                    <div className="space-y-2">
+                    <div className="space-y-3 pt-1">
                       {r.tags?.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {r.tags.map((tag, i) => (
-                            <span key={i} className="px-2 py-1 rounded bg-slate-100 text-slate-600 text-xs">
+                            <span
+                              key={i}
+                              className="px-2.5 py-1 rounded-full bg-prana-sage text-prana-800 text-xs font-medium"
+                            >
                               #{tag}
                             </span>
                           ))}
                         </div>
                       )}
                       {r.reportUploads?.length > 0 && (
-                        <div className="flex flex-wrap gap-3">
+                        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-3">
                           {r.reportUploads.map((att, i) => {
                             const url = typeof att === 'string' ? att : att?.url;
                             if (!url) return null;
@@ -388,10 +413,10 @@ export default function PatientRecords() {
                                 href={url}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="block w-28 rounded-lg overflow-hidden border border-slate-200 bg-white hover:border-prana-400"
+                                className="block sm:w-32 rounded-xl overflow-hidden border border-prana-border bg-white hover:border-prana-400 transition-colors shadow-card"
                               >
-                                <img src={url} alt={label} className="w-28 h-20 object-cover" />
-                                <div className="px-2 py-1 text-[11px] text-slate-600 truncate">
+                                <img src={url} alt={label} className="w-full sm:w-32 h-24 sm:h-20 object-cover" />
+                                <div className="px-2 py-1.5 text-[11px] text-ink-muted truncate">
                                   {label}
                                 </div>
                               </a>
@@ -408,9 +433,11 @@ export default function PatientRecords() {
         })}
 
         {filteredRecords.length === 0 && (
-          <div className="p-8 text-center text-slate-500">
-            <Shield className="w-10 h-10 mx-auto mb-3 opacity-20" />
-            <p>
+          <div className="card p-10 text-center text-ink-muted">
+            <span className="w-12 h-12 rounded-2xl bg-prana-mint text-prana-400 flex items-center justify-center mx-auto mb-3">
+              <Shield className="w-6 h-6" />
+            </span>
+            <p className="text-sm">
               {records.length === 0
                 ? 'No medical records found.'
                 : 'No records match your current filters.'}
@@ -420,11 +447,11 @@ export default function PatientRecords() {
       </div>
 
       {filteredRecords.length > PAGE_SIZE && (
-        <div className="flex justify-center">
+        <div className="flex justify-center pt-1">
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="btn-outline text-xs py-1.5 px-4"
+            className="btn-outline btn-sm min-h-[40px] px-5"
           >
             {showAll ? 'Show less' : `Show all (${filteredRecords.length})`}
           </button>

@@ -60,13 +60,17 @@ export default function EmergencySummaryCard({ patientId, readOnly = false }) {
   };
 
   return (
-    <div className="card p-4 border-l-4 border-l-rose-500 bg-rose-50/40">
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-2">
-          <HeartPulse className="w-5 h-5 text-rose-600" />
-          <div>
-            <h3 className="font-bold text-slate-900 text-sm">Allergy &amp; Emergency Summary</h3>
-            <p className="text-xs text-slate-500">
+    <div className="rounded-2xl border border-rose-200/80 border-l-4 border-l-rose-500 bg-rose-50/55 shadow-card p-4 sm:p-5 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+            <HeartPulse className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <h3 className="font-display font-bold text-prana-900 text-sm sm:text-base leading-snug">
+              Allergy &amp; Emergency Summary
+            </h3>
+            <p className="text-xs text-ink-muted mt-0.5">
               {readOnly
                 ? 'Read-only emergency reference from database'
                 : 'Synced with your patient profile in database'}
@@ -83,17 +87,17 @@ export default function EmergencySummaryCard({ patientId, readOnly = false }) {
                 setDraft(summary);
                 setEditing(true);
               }}
-              className="btn-outline text-xs py-1 px-2.5 inline-flex items-center gap-1"
+              className="btn-outline btn-sm min-h-[40px] self-start sm:self-auto"
             >
               <Pencil className="w-3.5 h-3.5" /> Edit
             </button>
           ) : (
-            <div className="flex gap-1.5">
+            <div className="flex items-center gap-2 self-start sm:self-auto">
               <button
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className="btn-primary text-xs py-1 px-2.5 inline-flex items-center gap-1"
+                className="btn-primary btn-sm min-h-[40px]"
               >
                 <Check className="w-3.5 h-3.5" /> {saving ? 'Saving…' : 'Save'}
               </button>
@@ -104,9 +108,10 @@ export default function EmergencySummaryCard({ patientId, readOnly = false }) {
                   setDraft(summary);
                   setEditing(false);
                 }}
-                className="btn-outline text-xs py-1 px-2"
+                aria-label="Cancel editing"
+                className="btn-outline btn-sm min-h-[40px] px-3"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           )
@@ -114,34 +119,50 @@ export default function EmergencySummaryCard({ patientId, readOnly = false }) {
       </div>
 
       {error && (
-        <p className="text-xs text-red-700 bg-red-50 border border-red-100 rounded px-2.5 py-1.5 mb-3">
+        <p className="text-xs text-rose-800 bg-rose-100/70 border border-rose-200 rounded-xl px-3 py-2 mb-3">
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-500">Loading emergency summary…</p>
+        <p className="text-xs text-ink-muted">Loading emergency summary…</p>
       ) : readOnly || !editing ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-          <div>
-            <span className="text-xs uppercase text-slate-500 block">Blood Group</span>
-            <span className="font-semibold text-slate-900">{summary.bloodGroup || 'Not set'}</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div className="rounded-xl bg-white/85 border border-rose-100 px-3.5 py-2.5 min-w-0">
+            <span className="text-xs font-display font-medium text-rose-700/80 block mb-0.5">
+              Blood Group
+            </span>
+            <span className="font-display font-bold text-prana-900 break-words">
+              {summary.bloodGroup || 'Not set'}
+            </span>
           </div>
-          <div>
-            <span className="text-xs uppercase text-slate-500 block">Drug / Food Allergies</span>
-            <span className="font-medium text-slate-900">{summary.allergies || 'None recorded'}</span>
+          <div className="rounded-xl bg-white/85 border border-rose-100 px-3.5 py-2.5 min-w-0">
+            <span className="text-xs font-display font-medium text-rose-700/80 block mb-0.5">
+              Drug / Food Allergies
+            </span>
+            <span className="font-medium text-ink break-words">
+              {summary.allergies || 'None recorded'}
+            </span>
           </div>
-          <div>
-            <span className="text-xs uppercase text-slate-500 block">Chronic Conditions</span>
-            <span className="font-medium text-slate-900">{summary.chronicConditions || 'None recorded'}</span>
+          <div className="rounded-xl bg-white/85 border border-rose-100 px-3.5 py-2.5 min-w-0">
+            <span className="text-xs font-display font-medium text-rose-700/80 block mb-0.5">
+              Chronic Conditions
+            </span>
+            <span className="font-medium text-ink break-words">
+              {summary.chronicConditions || 'None recorded'}
+            </span>
           </div>
-          <div>
-            <span className="text-xs uppercase text-slate-500 block">Emergency Contact</span>
-            <span className="font-medium text-slate-900">{summary.emergencyContact || 'Not set'}</span>
+          <div className="rounded-xl bg-white/85 border border-rose-100 px-3.5 py-2.5 min-w-0">
+            <span className="text-xs font-display font-medium text-rose-700/80 block mb-0.5">
+              Emergency Contact
+            </span>
+            <span className="font-mono tabular-nums text-[13px] font-medium text-ink break-words">
+              {summary.emergencyContact || 'Not set'}
+            </span>
           </div>
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <input
             className="input text-sm"
             placeholder="Blood group (e.g. O+)"

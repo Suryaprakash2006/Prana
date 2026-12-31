@@ -40,71 +40,83 @@ export default function HospitalConsents() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Patient Consents</h2>
-          <p className="text-slate-600 mt-1">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">Patient Consents</h2>
+          <p className="page-subtitle">
             Patients who have granted this hospital access to their records.
           </p>
         </div>
-        <button
-          onClick={() => navigate('/dashboard/hospital')}
-          className="btn-outline text-sm py-1.5 px-3"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
-        </button>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="btn-outline text-sm py-1.5 px-3"
-        >
-          {refreshing ? 'Refreshing…' : <RefreshCw className="w-3.5 h-3.5 mr-1.5" />}
-        </button>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => navigate('/dashboard/hospital')}
+            className="btn-outline btn-sm min-h-[40px]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
+          </button>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="btn-outline btn-sm min-h-[40px]"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+        <div className="alert-error">
           {error}
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {consents.map((c) => {
           const isExpired = c.expiresAt && new Date(c.expiresAt) <= new Date();
           return (
-            <div key={c._id} className="card p-4 border-l-4 border-l-prana-500">
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <h4 className="font-bold text-slate-900">Patient ID</h4>
-                  <p className="font-mono text-sm text-prana-700">{c.patientId}</p>
+            <div
+              key={c._id}
+              className={`card p-4 sm:p-5 border-l-4 ${
+                isExpired ? 'border-l-rose-400' : 'border-l-prana-500'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2 mb-3">
+                <div className="min-w-0">
+                  <h4 className="font-display font-bold text-prana-900 text-sm">Patient ID</h4>
+                  <p className="font-mono tabular-nums text-sm font-semibold text-prana-700 break-all">
+                    {c.patientId}
+                  </p>
                 </div>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${isExpired ? 'bg-red-50 text-red-700 border-red-100' : 'bg-prana-50 text-prana-700 border-prana-100'}`}>
+                <span className={isExpired ? 'badge-danger shrink-0' : 'badge-verified shrink-0'}>
                   {isExpired ? 'Expired' : 'Active'}
                 </span>
               </div>
-              <div className="space-y-1 text-sm text-slate-600 mb-3">
+              <div className="space-y-1.5 text-sm text-ink-muted">
                 <p className="flex items-center gap-1.5">
-                  <Shield className="w-3 h-3 flex-shrink-0" />
+                  <Shield className="w-3.5 h-3.5 text-prana-600 shrink-0" />
                   <span>Scope: {c.scope}</span>
                 </p>
-                <p className="flex items-center gap-1.5">
-                  <span className="text-slate-400">Granted:</span>
+                <p className="flex items-center gap-1.5 tabular-nums">
+                  <span className="text-ink-subtle">Granted:</span>
                   <span>{new Date(c.createdAt).toLocaleDateString()}</span>
                 </p>
                 {c.revokedAt && (
-                  <p className="flex items-center gap-1.5">
-                    <span className="text-red-600">Revoked:</span>
+                  <p className="flex items-center gap-1.5 tabular-nums text-rose-700">
+                    <span>Revoked:</span>
                     <span>{new Date(c.revokedAt).toLocaleDateString()}</span>
                   </p>
                 )}
               </div>
             </div>
-          )}
-        )}
+          );
+        })}
         {consents.length === 0 && (
-          <div className="p-8 text-center text-slate-500">
-            <Building2 className="w-10 h-10 mx-auto mb-3 opacity-20" />
-            <p>No patients have granted consent to this hospital.</p>
+          <div className="card md:col-span-2 p-10 text-center text-ink-muted">
+            <span className="w-12 h-12 rounded-2xl bg-prana-mint text-prana-400 flex items-center justify-center mx-auto mb-3">
+              <Building2 className="w-6 h-6" />
+            </span>
+            <p className="text-sm">No patients have granted consent to this hospital.</p>
           </div>
         )}
       </div>

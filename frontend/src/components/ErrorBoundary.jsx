@@ -1,4 +1,5 @@
 import { Component, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 
 /**
  * Class-based ErrorBoundary (React does not support error boundaries as
@@ -21,15 +22,20 @@ class ErrorBoundary extends Component {
     const { hasError, error } = this.state;
     if (hasError) {
       return (
-        <div className="min-h-svh flex flex-col items-center justify-center p-6 text-center">
-          <div className="max-w-md">
-            <h2 className="text-xl font-bold text-slate-900 mb-2">Something went wrong</h2>
-            <p className="text-slate-600 mb-4">
-              {error?.message || 'An unexpected error occurred while rendering this portal.'}
-            </p>
+        <div className="min-h-[60vh] flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+          <div className="card max-w-md w-full space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-prana-900 mb-1.5">Something went wrong</h2>
+              <p className="text-sm text-ink-muted leading-relaxed">
+                {error?.message || 'An unexpected error occurred while rendering this portal.'}
+              </p>
+            </div>
             <button
               onClick={() => this.setState({ hasError: false, error: null })}
-              className="btn-primary"
+              className="btn-primary w-full"
             >
               Try again
             </button>
@@ -50,18 +56,23 @@ export function ErrorBoundaryFallback({ children, resetKey }) {
 
   if (hasError) {
     return (
-      <div className="min-h-svh flex flex-col items-center justify-center p-6 text-center">
-        <div className="max-w-md">
-          <h2 className="text-xl font-bold text-slate-900 mb-2">Something went wrong</h2>
-          <p className="text-slate-600 mb-4">
-            {error?.message || 'An unexpected error occurred while rendering this portal.'}
-          </p>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+        <div className="card max-w-md w-full space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-prana-900 mb-1.5">Something went wrong</h2>
+            <p className="text-sm text-ink-muted leading-relaxed">
+              {error?.message || 'An unexpected error occurred while rendering this portal.'}
+            </p>
+          </div>
           <button
             onClick={() => {
               setError(null);
               setHasError(false);
             }}
-            className="btn-primary"
+            className="btn-primary w-full"
           >
             Try again
           </button>

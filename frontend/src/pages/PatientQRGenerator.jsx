@@ -42,59 +42,67 @@ export default function PatientQRGenerator() {
   if (loading) return null;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">QR Code Generator</h2>
-          <p className="text-slate-600 mt-1">
+    <div className="space-y-6 max-w-2xl mx-auto">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">QR Code Generator</h2>
+          <p className="page-subtitle">
             Generate a QR code that a verified doctor can scan to request
             immediate 24-hour access to your records.
           </p>
         </div>
         <button
           onClick={() => navigate('/dashboard/patient')}
-          className="btn-outline text-sm py-1.5 px-3"
+          className="btn-outline btn-sm min-h-[40px] self-start sm:self-auto"
         >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
         </button>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+        <div className="alert-error">
           {error}
         </div>
       )}
 
-      <div className="card p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <Shield className="w-5 h-5 text-prana-600" />
-          <h3 className="font-bold text-slate-900">Your Consent QR Code</h3>
+      <div className="card space-y-6">
+        <div className="flex items-center gap-3">
+          <span className="w-10 h-10 rounded-xl bg-prana-50 border border-prana-200 text-prana-600 flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5" />
+          </span>
+          <h3 className="font-display font-bold text-prana-900 text-lg">Your Consent QR Code</h3>
         </div>
 
-        <div className="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-lg border border-slate-200">
+        <div className="flex flex-col items-center justify-center p-5 sm:p-8 bg-prana-mint rounded-2xl border border-prana-border">
           {generated && qrCodeDataUrl ? (
             <>
-              <img src={qrCodeDataUrl} alt="QR Code" className="w-64 h-64 mb-4" />
-              <div className="flex flex-col items-center gap-2">
-                <p className="text-sm text-slate-600 font-medium">
+              <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-prana-border shadow-card mb-5">
+                <img
+                  src={qrCodeDataUrl}
+                  alt="QR Code"
+                  className="w-52 h-52 sm:w-64 sm:h-64 max-w-full object-contain block"
+                />
+              </div>
+              <div className="flex flex-col items-center gap-2 text-center">
+                <p className="id-chip text-sm font-semibold">
                   Patient ID: {user.patientId}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-ink-muted max-w-sm leading-relaxed">
                   Scan this QR code with a verified doctor's device to request
                   24-hour consent.
                 </p>
               </div>
             </>
           ) : (
-            <div className="w-64 h-64 flex items-center justify-center bg-slate-100 rounded-lg border border-slate-200">
-              <p className="text-slate-500 text-sm">Generating QR code…</p>
+            <div className="w-56 h-56 sm:w-64 sm:h-64 flex items-center justify-center bg-white rounded-2xl border border-prana-border">
+              <p className="text-ink-subtle text-sm">Generating QR code…</p>
             </div>
           )}
         </div>
 
-        <div className="mt-6 p-4 rounded-lg bg-prana-50 border border-prana-100 text-sm text-slate-700">
-          <h4 className="font-bold text-slate-900 mb-2">How it works</h4>
-          <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
+        <div className="rounded-2xl bg-prana-sage/60 border border-prana-border p-4 sm:p-5">
+          <h4 className="font-display font-bold text-prana-900 text-sm mb-2.5">How it works</h4>
+          <ul className="list-disc list-inside text-sm text-ink-muted space-y-1.5 leading-relaxed">
             <li>Show this QR code to a verified doctor.</li>
             <li>The doctor scans it to request consent.</li>
             <li>You'll receive a request to approve or reject in your Consent Manager.</li>

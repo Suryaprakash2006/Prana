@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Stethoscope, Trash2, ArrowLeft, Building2 } from 'lucide-react';
+import { User, Stethoscope, Trash2, ArrowLeft, Building2, KeyRound, Phone, Mail } from 'lucide-react';
 import { hospitalAPI } from '../api.js';
 
 export default function HospitalDoctorsList() {
@@ -38,70 +38,80 @@ export default function HospitalDoctorsList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Verified Doctors</h2>
-          <p className="text-slate-600 mt-1">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h2 className="page-title">Verified Doctors</h2>
+          <p className="page-subtitle">
             Doctors currently affiliated with your hospital.
           </p>
         </div>
         <button
           onClick={() => navigate('/dashboard/hospital')}
-          className="btn-outline text-sm py-1.5 px-3"
+          className="btn-outline btn-sm min-h-[40px] self-start sm:self-auto"
         >
-          <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> Back to portal
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" /> Back to portal
         </button>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
+        <div className="alert-error">
           {error}
         </div>
       )}
 
-      <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
         {doctors.map((d) => (
-          <div key={d.docId} className="card p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600">
+          <div key={d.docId} className="card space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-prana-50 border border-prana-200 flex items-center justify-center text-prana-600 shrink-0">
                   <Stethoscope className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="font-bold text-slate-900">{d.name}</h3>
-                  <p className="text-sm text-slate-600">{d.specialization}</p>
+                <div className="min-w-0">
+                  <h3 className="font-display font-bold text-prana-900 text-base truncate">
+                    {d.name}
+                  </h3>
+                  <p className="text-sm text-prana-700 truncate">{d.specialization}</p>
                 </div>
               </div>
               <button
                 onClick={() => handleRevoke(d.docId, d.name)}
                 disabled={revoking.has(d.docId)}
-                className="btn-danger text-xs py-1.5 px-3"
+                className="btn-danger btn-sm min-h-[38px] self-start sm:self-center shrink-0"
               >
-                {revoking.has(d.docId) ? 'Revoking…' : <><Trash2 className="w-3.5 h-3.5 mr-1.5" /> Revoke</>}
+                {revoking.has(d.docId) ? 'Revoking…' : <><Trash2 className="w-3.5 h-3.5 shrink-0" /> Revoke</>}
               </button>
             </div>
 
-            <div className="mt-3 space-y-1 text-sm text-slate-600">
-              <p className="flex items-center gap-1.5">
-                <span className="text-slate-400">🆔</span> Doc ID: {d.docId}
+            <div className="space-y-1.5 text-sm text-ink-muted bg-prana-mint rounded-xl border border-prana-border/70 p-3">
+              <p className="flex items-center gap-2 min-w-0">
+                <KeyRound className="w-3.5 h-3.5 text-prana-600 shrink-0" />
+                <span className="truncate">
+                  Doc ID: <span className="font-mono tabular-nums text-prana-900 font-medium">{d.docId}</span>
+                </span>
               </p>
-              <p className="flex items-center gap-1.5">
-                <span className="text-slate-400">📞</span> {d.phone || 'Not provided'}
+              <p className="flex items-center gap-2 min-w-0">
+                <Phone className="w-3.5 h-3.5 text-prana-600 shrink-0" />
+                <span className="font-mono tabular-nums text-xs truncate">{d.phone || 'Not provided'}</span>
               </p>
-              <p className="flex items-center gap-1.5">
-                <span className="text-slate-400">✉️</span> {d.email || 'Not provided'}
+              <p className="flex items-center gap-2 min-w-0">
+                <Mail className="w-3.5 h-3.5 text-prana-600 shrink-0" />
+                <span className="truncate">{d.email || 'Not provided'}</span>
               </p>
-              <p className="flex items-center gap-1.5">
-                <span className="text-slate-400">🏥</span> Hospital: affiliated
+              <p className="flex items-center gap-2 min-w-0">
+                <Building2 className="w-3.5 h-3.5 text-prana-600 shrink-0" />
+                <span className="truncate">Hospital: affiliated</span>
               </p>
             </div>
           </div>
         ))}
 
         {doctors.length === 0 && (
-          <div className="p-8 text-center text-slate-500">
-            <User className="w-10 h-10 mx-auto mb-3 opacity-20" />
-            <p>No verified doctors at this hospital.</p>
+          <div className="card md:col-span-2 p-10 text-center text-ink-muted">
+            <span className="w-12 h-12 rounded-2xl bg-prana-mint text-prana-400 flex items-center justify-center mx-auto mb-3">
+              <User className="w-6 h-6" />
+            </span>
+            <p className="text-sm">No verified doctors at this hospital.</p>
           </div>
         )}
       </div>

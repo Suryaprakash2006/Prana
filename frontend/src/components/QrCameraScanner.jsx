@@ -100,24 +100,24 @@ export default function QrCameraScanner({ onScan, active = true }) {
   }, [active]);
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-xs text-slate-600">
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <Camera className="w-3.5 h-3.5 text-prana-700" />
+    <div className="space-y-2.5 max-w-md mx-auto w-full">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+        <span className="inline-flex items-center gap-1.5 font-display font-semibold text-prana-800">
+          <Camera className="w-3.5 h-3.5 text-prana-600 shrink-0" />
           {starting ? 'Starting camera…' : 'Live Camera QR Scanner'}
         </span>
-        <span>HTTPS or localhost required</span>
+        <span className="text-[11px] text-ink-subtle">HTTPS or localhost required</span>
       </div>
 
       <div
         id={containerIdRef.current}
-        className="w-full min-h-[240px] rounded-lg overflow-hidden border border-slate-200 bg-slate-950"
+        className="prana-qr-box w-full min-h-[220px] sm:min-h-[250px] max-h-[320px] rounded-2xl overflow-hidden border border-prana-border bg-prana-950 shadow-inner"
       />
 
       {cameraError && (
-        <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
-          <CameraOff className="w-4 h-4 mt-0.5 flex-shrink-0" />
-          <span>{cameraError}</span>
+        <div className="p-3 rounded-xl bg-prana-gold-soft border border-prana-gold/60 text-xs text-prana-gold-ink flex items-start gap-2.5">
+          <CameraOff className="w-4 h-4 mt-0.5 shrink-0" />
+          <span className="leading-relaxed">{cameraError}</span>
         </div>
       )}
     </div>

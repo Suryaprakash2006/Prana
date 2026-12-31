@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Link } from 'react-router-dom';
 import { Shield } from 'lucide-react';
 import { useAuth, routeForRole } from '../context/AuthContext.jsx';
+import PublicShell from '../components/PublicShell.jsx';
 import { authAPI } from '../api.js';
 
 export default function AdminLogin() {
@@ -37,48 +37,58 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="card">
-        <div className="flex items-center gap-2 mb-6">
-          <Shield className="w-5 h-5 text-prana-600" />
-          <h2 className="text-xl font-bold text-slate-900">Admin Sign In</h2>
+    <PublicShell compact>
+      <div className="max-w-md mx-auto px-3 sm:px-6 py-10 sm:py-16">
+        <div className="card p-6 sm:p-8 shadow-elevated">
+          <div className="flex items-center gap-3 mb-4">
+            <span className="w-11 h-11 rounded-2xl bg-prana-50 border border-prana-200 text-prana-600 flex items-center justify-center shrink-0">
+              <Shield className="w-5 h-5" />
+            </span>
+            <div>
+              <h2 className="text-2xl font-bold text-prana-900 leading-tight">Admin Sign In</h2>
+              <p className="text-xs text-ink-muted">Administrator portal access</p>
+            </div>
+          </div>
+
+          <p className="text-sm text-ink-muted mb-6 leading-relaxed">
+            Enter the 10-digit admin code from the{' '}
+            <span className="font-mono text-xs bg-prana-sage border border-prana-border text-prana-900 px-1.5 py-0.5 rounded-md">
+              PRANA_ADMIN_CODE
+            </span>{' '}
+            environment variable (prototype only).
+          </p>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="label" htmlFor="code">Admin code *</label>
+              <input
+                id="code"
+                className="input font-mono tabular-nums tracking-widest text-sm"
+                placeholder="1234567890"
+                maxLength="10"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                required
+                autoComplete="off"
+              />
+            </div>
+
+            <button type="submit" disabled={sending} className="btn-primary w-full min-h-[44px]">
+              {sending ? 'Signing in…' : 'Sign in as admin'}
+            </button>
+          </form>
+
+          {error && (
+            <div className="mt-4 alert-error">
+              {error}
+            </div>
+          )}
+
+          <p className="mt-6 pt-5 border-t border-prana-border/80 text-center text-xs text-ink-subtle">
+            Prototype admin login — no separate password required.
+          </p>
         </div>
-        <p className="text-sm text-slate-600 mb-6">
-          Enter the 10-digit admin code from the{' '}
-          <span className="font-mono text-xs bg-slate-100 px-1.5 rounded">PRANA_ADMIN_CODE</span>{' '}
-          environment variable (prototype only).
-        </p>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="label" htmlFor="code">Admin code *</label>
-            <input
-              id="code"
-              className="input font-mono text-sm"
-              placeholder="1234567890"
-              maxLength="10"
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              required
-              autoComplete="off"
-            />
-          </div>
-
-          <button type="submit" disabled={sending} className="btn-primary w-full">
-            {sending ? 'Signing in…' : 'Sign in as admin'}
-          </button>
-        </form>
-
-        {error && (
-          <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-100 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-
-        <p className="mt-6 text-center text-xs text-slate-500">
-          Prototype admin login — no separate password required.
-        </p>
       </div>
-    </div>
+    </PublicShell>
   );
 }
