@@ -1,314 +1,485 @@
-﻿# PRANA — Stage 3 (Clinical Records, Appointments & Consent)
+﻿<div align="center">
 
-PRANA Stage 3 adds core clinical records, appointments, and consent management on top of Stage 2 verification workflows. Backend + frontend built together; UI is built to its full Stage 3 scope (clean layout, clear hierarchy, accessible controls, responsive states).
+# 🫀 PRANA
 
-> **IMPORTANT — Seeded credential rule:** Every seeded/test account (Patient, Doctor, Hospital) uses the exact password `password@123`. No other password appears in seed scripts, fixtures, or docs.
+**Consent-gated Electronic Health Records for patients, doctors, and hospitals.**
+
+A prototype EHR (electronic health record) system where patients control who sees their medical records — access is granted through explicit, time-bound consent (QR or patient ID), every access is audit-logged, and role-based guards separate patient, doctor, hospital, and admin portals.
+
+<br />
+
+<img src="https://img.shields.io/badge/Node.js-ESM-339933?logo=node.js&logoColor=white" alt="Node.js ESM" />
+<img src="https://img.shields.io/badge/Express.js-4.x-000000?logo=express&logoColor=white" alt="Express.js" />
+<img src="https://img.shields.io/badge/MongoDB-Mongoose-4EA94B?logo=mongodb&logoColor=white" alt="MongoDB Mongoose" />
+<img src="https://img.shields.io/badge/Zod-3.x-3E6877" alt="Zod" />
+<img src="https://img.shields.io/badge/Cloudinary-2.x-FF7F50" alt="Cloudinary" />
+<img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
+<img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white" alt="Vite" />
+<img src="https://img.shields.io/badge/TailwindCSS-3-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+
+<br />
+<br />
+
+[Backend](./backend) • [Frontend](./frontend) • [API Endpoints](#api-endpoints-overview) • [Security & Privacy](#security--privacy-notes)
+
+</div>
 
 ---
 
-## Repo layout
+## Overview
+
+**PRANA** (Sanskrit for "breath / life force") is a role-based electronic health record prototype built as a decoupled Node.js/Express backend and a React/Vite frontend.
+
+**Who uses it:**
+
+| Role | What they do in PRANA |
+|------|-----------------------|
+| **Patient** | Registers/logs in with a backend-generated `patientId`, views their records timeline, generates consent QR codes, manages doctor/hospital consent grants and revocations, and maintains their own emergency summary (blood group, allergies, chronic conditions, emergency contact). |
+| **Doctor** | Registers/logs in with `docId`, applies to PRANA-verified hospitals, requests patient consent via QR scan or `patient_id`, then creates/edits clinical visit records (diagnosis, problems, structured medications, tests, report summary, Cloudinary image uploads) under active, consent-gated access. |
+| **Hospital** | Registers/logs in with `hospitalId`, goes through admin-driven PRANA verification, manages doctor affiliation requests (approve/reject/revoke), and views patients who have granted it record access. |
+| **Admin** | Logs in with a 10-digit code (`PRANA_ADMIN_CODE`, session-based prototype), lists all/pending hospitals, and approves or rejects hospital verification. |
+
+**Core principle:** no doctor or hospital can read a patient's records unless the patient has granted active consent. Consent expires after 24 hours and can be revoked at any time by the patient. Every record and consent access event is written to an append-only audit log.
+
+---
+
+<details>
+<summary><b>Quick capability map</b> (click to expand)</summary>
+
+| Capability | Patient | Doctor | Hospital | Admin |
+|------------|---------|--------|----------|-------|
+| Register / log in | ✅ | ✅ | ✅ | ✅ (code) |
+| View own records | ✅ | — | — | — |
+| Grant / revoke consent | ✅ | — | — | — |
+| Generate consent QR | ✅ | — | — | — |
+| Request patient consent | — | ✅ (QR / `patient_id`) | — | — |
+| Create / edit records | — | ✅ (own records, active consent) | — | — |
+| Upload report images (Cloudinary) | — | ✅ (JPG/PNG, ≤5 MB each, max 6) | — | — |
+| Export visit PDF | — | ✅ | — | — |
+| Emergency summary (view/update) | ✅ (own) | ✅ (consent-gated) | ✅ (consent-gated) | — |
+| Nearby hospitals (GeoJSON) | ✅ | ✅ | ✅ | ✅ |
+| Hospital verification (approve/reject) | — | — | — | ✅ |
+| Doctor affiliation (approve/reject/revoke) | — | — | ✅ | — |
+| View audit logs | ✅ (scoped) | ✅ (scoped) | ✅ (scoped) | ✅ (all) |
+
+</details>
+
+---
+
+## Key Features
+
+### 🩺 Patient
+
+- **Identity:** backend-generated 10-digit `patientId` (login by `patientId` or Aadhaar).
+- **Records timeline:** read-only chronological medical history with doctor and hospital attribution on every entry.
+- **Consent QR:** generate a QR code encoding a consent payload; a verified doctor scanning it can request immediate 24-hour consent.
+- **Consent manager:** accept/reject incoming doctor consent requests; view active 24-hour consents with remaining time and an End/Revoke button; see access history (which doctors viewed records) and visit entries per doctor.
+- **Emergency summary:** view and update blood group, allergies, chronic conditions, and emergency contact (audit-logged).
+- **Nearby hospitals:** geolocation-based lookup of PRANA-verified hospitals sorted by distance (GeoJSON `2dsphere`, default 50 km radius).
+- **Account settings:** update profile fields and change password.
+
+### 👨⚕️ Doctor
+
+- **Identity:** backend-generated 8-digit `docId` (login by `docId` or Aadhaar); `verificationStatus` (`pending`/`verified`/`rejected`) and nullable single-hospital `hospitalId`.
+- **Hospital application:** search PRANA-verified hospitals and submit a verification request (sets `hospitalId` + `verificationStatus = 'pending'`).
+- **New patient workspace:** two entry modes — **Scan QR** (camera scanner via `html5-qrcode` or QR payload input) and **Enter `patient_id`** (sends a consent request). Once consent is active, the view switches to: (1) past records with doctor/hospital attribution, and (2) current visit entry (diagnosis, problems, structured medications, tests performed, report summary, report uploads) with draft save and automatic partial recovery.
+- **Previous patients:** three consent states — active (<24 h): view past records and re-edit own entries/resume drafts; expired (>24 h): "Consent expired", view own prior entries only; not given: "Consent not given".
+- **PDF export:** client-side visit summary / prescription PDF print via `visitPdf.js`.
+- **Account settings:** update profile and password.
+
+### 🏥 Hospital / Admin
+
+- **Hospital:** backend-generated 6-digit `hospitalId`; CEA registration number; location (address/city/state/pincode + GeoJSON `Point` coordinates for nearby search); contact phone/email; `verificationStatus` gates onboarding.
+- **Hospital portal:** doctor affiliation requests (pending list, approve/reject), verified doctors list, revoke/remove doctors, and patient consents scoped to the hospital's `hospitalId`.
+- **Admin portal:** session-based login via 10-digit `PRANA_ADMIN_CODE`; list all hospitals, list pending hospitals, hospital detail view with doctor count, approve/reject hospital verification.
+
+---
+
+## Tech Stack
+
+Verified from the `package.json` files in `backend/` and `frontend/`.
+
+**Backend** (`backend/`, port 4000, ESM)
+
+| Layer | Technology |
+|-------|------------|
+| Runtime | Node.js (ESM, `"type": "module"`) |
+| Framework | Express.js 4.x |
+| Database / ODM | MongoDB + Mongoose 8.x |
+| Validation | Zod 3.x |
+| Password hashing | bcryptjs (12 salt rounds) |
+| Sessions | `express-session` (httpOnly `connect.sid` cookie) |
+| CORS / cookies | `cors` (`credentials: true`), `cookie-parser` |
+| File uploads | `multer` (memory storage; JPG/PNG only; ≤5 MB each; max 6 files) |
+| Image storage | Cloudinary 2.x (`upload_stream`, folder `prana/records/<patientId>`) |
+| Env | `dotenv` |
+| Tests | Node built-in `--test` runner (no external test framework) |
+
+**Frontend** (`frontend/`, port 5173)
+
+| Layer | Technology |
+|-------|------------|
+| Build tool | Vite 5 |
+| UI library | React 18 |
+| Styling | Tailwind CSS 3 |
+| Routing | react-router-dom 6 |
+| Icons | lucide-react |
+| QR generation | `qrcode` |
+| Camera QR scanning | `html5-qrcode` |
+
+---
+
+## Project Structure
 
 ```
-PRANA/                          # workspace root (this README)
-  backend/                      # Node ESM + Express + Mongoose + Zod  (port 4000)
-  frontend/                     # Vite + React + Tailwind CSS, JS only (port 5173)
+PRANA/                            # workspace root (this README)
+├── README.md
+├── backend/                      # Node ESM + Express + Mongoose + Zod (port 4000)
+│   ├── .env                      # gitignored; real secrets live here only
+│   ├── .env.example              # env variable template (placeholders)
+│   ├── package.json
+│   ├── package-lock.json
+│   └── src/
+│       ├── server.js             # app setup: CORS, express-session, mongoose, route mounting
+│       ├── controllers/
+│       │   └── authController.js # registration, login, logout, me, profile, password
+│       ├── middleware/
+│       │   └── role.js           # roleGuard (401/403 RBAC)
+│       ├── models/
+│       │   ├── Patient.js
+│       │   ├── Doctor.js
+│       │   ├── Hospital.js
+│       │   ├── MedicalRecord.js
+│       │   ├── AccessConsent.js
+│       │   └── AccessAuditLog.js
+│       ├── routes/
+│       │   ├── auth.js           # /api/auth (register, login, me, profile, password)
+│       │   ├── hospital.js       # /api/hospitals (list, pending, verified, nearby, verify)
+│       │   ├── doctor.js         # /api/doctors (requests, verify, list, revoke, request-verification)
+│       │   ├── records.js        # /api/records (uploads, CRUD, consent-gated)
+│       │   ├── consents.js       # /api/consents (grant, request, approve, revoke)
+│       │   ├── audit.js          # /api/audit (read-only append-only logs)
+│       │   └── patients.js       # /api/patients/:patientId/emergency-summary
+│       ├── validations/
+│       │   └── auth.js           # Zod register/login schemas
+│       ├── utils/
+│       │   ├── idGen.js          # 10/8/6-digit ID generators
+│       │   └── password.js       # bcrypt hash/compare
+│       └── seed/
+│           └── seed.js           # seeder: 3 patients, 5 doctors, 5 hospitals + sample Stage 3 data
+│   └── test/                     # pure-logic unit tests (no live MongoDB required)
+│       ├── auth-routes.test.js
+│       ├── idGen.test.js
+│       ├── password.test.js
+│       ├── stage3-consents.test.js
+│       ├── stage3-records.test.js
+│       └── validations.test.js
+└── frontend/                     # Vite + React + Tailwind CSS (port 5173)
+    ├── .env                      # gitignored
+    ├── .env.example
+    ├── index.html
+    ├── package.json
+    ├── package-lock.json
+    ├── postcss.config.js
+    ├── tailwind.config.js
+    ├── vite.config.js
+    └── src/
+        ├── main.jsx
+        ├── App.jsx               # route mounting + role guards
+        ├── index.css
+        ├── api.js                # typed fetch client (credentials: 'include')
+        ├── App.jsx               # route mounting + role guards
+        ├── index.css
+        ├── main.jsx
+        ├── components/
+        │   ├── ErrorBoundary.jsx
+        │   ├── Layout.jsx        # top bar, role-scoped portal label, sign-out
+        │   ├── ProtectedRoute.jsx# role-based route guard
+        │   ├── PasswordInput.jsx # show/hide password on every password field
+        │   ├── QrCameraScanner.jsx
+        │   ├── EmergencySummaryCard.jsx
+        │   └── MedicationList.jsx
+        ├── context/
+        │   └── AuthContext.jsx   # auth state, normalizeUser, routeForRole, displayNameForUser
+        ├── pages/
+        │   ├── Landing.jsx
+        │   ├── Login.jsx
+        │   ├── HospitalLogin.jsx
+        │   ├── AdminLogin.jsx
+        │   ├── RegisterPatient.jsx
+        │   ├── RegisterDoctor.jsx
+        │   ├── RegisterHospital.jsx
+        │   ├── DashboardPatient.jsx
+        │   ├── DashboardDoctor.jsx
+        │   ├── DashboardHospital.jsx
+        │   ├── DashboardAdmin.jsx
+        │   ├── AdminHospitals.jsx
+        │   ├── AdminHospitalDetail.jsx
+        │   ├── HospitalDoctorRequests.jsx
+        │   ├── HospitalDoctorsList.jsx
+        │   ├── DoctorHospitalSearch.jsx
+        │   ├── NearbyHospitals.jsx
+        │   ├── PatientRecords.jsx
+        │   ├── PatientQRGenerator.jsx
+        │   ├── PatientConsentManager.jsx
+        │   ├── DoctorNewPatient.jsx
+        │   ├── DoctorPreviousPatients.jsx
+        │   └── AccountSettings.jsx
+        └── utils/
+            ├── imageUpload.js    # client-side JPEG compression (maxSide 1600, quality 0.78)
+            └── visitPdf.js       # printable visit-summary PDF
 ```
 
-## Backend — `PRANA/backend`
+---
 
-### Scripts
-| Script | Command |
-|--------|---------|
-| `dev` | `node --watch src/server.js` |
-| `start` | `node src/server.js` |
-| `seed` | `node src/seed/seed.js` |
-| `test` | `node --test --test-concurrency=1 --test-timeout=20000 "test/*.test.js"` |
+## Getting Started — Local Setup
 
-### Environment variables (`.env`)
+### Prerequisites
+
+- **Node.js** LTS (ESM-supported)
+- **MongoDB** — local (`mongodb://localhost:27017/prana`) or Atlas URI (required for backend runtime and seeding; not required for the pure-logic test suite)
+- **npm**
+
+### 1. Backend
+
+```bash
+cd backend
+npm install
+cp .env.example .env
+# edit backend/.env and fill in the placeholder values (see below)
+npm run dev          # http://localhost:4000  (uses `node --watch`)
 ```
+
+Health check: `GET http://localhost:4000/health` → `{ ok: true, service: 'prana-backend' }`.
+
+### 2. Frontend
+
+```bash
+cd frontend
+npm install
+cp .env.example .env   # VITE_API_BASE_URL=http://localhost:4000
+npm run dev            # http://localhost:5173
+```
+
+The Vite dev server proxies `/api` to `http://localhost:4000` with cookies, and the API client sends `credentials: 'include'` on every request so session cookies work cross-origin.
+
+### 3. Seed the database (requires MongoDB)
+
+```bash
+cd backend
+npm run seed
+```
+
+This is idempotent (clears and re-seeds collections). All seeded accounts use the test password `password@123` — see [Seeded Credentials](#seeded-credentials).
+
+### 4. Open the app
+
+Visit `http://localhost:5173`. Log in with any seeded account to access its role-scoped dashboard.
+
+---
+
+### Environment variables (placeholders only)
+
+Do **not** copy real secrets from `.env` into documentation. The values below are templates — replace `<...>` placeholders with your own values.
+
+**`backend/.env`**
+
+```env
 PORT=4000
-MONGODB_URI=mongodb://localhost:27017/prana
+MONGODB_URI=mongodb://localhost:27017/prana      # or your MongoDB Atlas URI
 CORS_ORIGINS=http://localhost:5173
-SESSION_SECRET=prana-stage3-dev-secret-change-in-production
-PRANA_ADMIN_CODE=1234567890
+SESSION_SECRET=change-me-in-production           # long random string in production
+PRANA_ADMIN_CODE=1234567890                      # 10-digit admin login code (prototype)
+CLOUDINARY_CLOUD_NAME=<your_cloud_name>
+CLOUDINARY_API_KEY=<your_api_key>
+CLOUDINARY_API_SECRET=<your_api_secret>
 ```
-CORS is configured with `credentials: true` for `http://localhost:5173`.
 
-### Auth routes (`POST /api/auth/...`)
-| Route | Body | Notes |
-|-------|------|-------|
-| `/register/patient` | name, email, phone, aadhaar, password | generates `patientId` |
-| `/register/doctor` | name, phone, email, aadhaar, studyBackground, specialization, password, hospitalId?(nullable) | generates `docId` |
-| `/register/hospital` | hospitalName, ceaRegistrationNumber, password, location.*, contact.* | generates `hospitalId` |
-| `/login/patient` | identifier (patientId or aadhaar), password | |
-| `/login/doctor` | identifier (docId or aadhaar), password | |
-| `/login/hospital` | hospitalId, password | |
-| `/login/admin` | code (10-digit, from `PRANA_ADMIN_CODE`) | prototype only, no admin model |
-| `/logout` | — | clears `connect.sid` session cookie |
-| `/me` | — | GET; returns session user, never `passwordHash` |
+Cloudinary is required for report image uploads (`POST /api/records/uploads`). Without these vars, uploads return a 500.
 
-Sessions use `express-session` (httpOnly `connect.sid` cookie). Frontend sends `credentials: 'include'`.
+**`frontend/.env`**
 
-### ID formats (backend-generated, unique indexed)
-- `patientId` — 10-digit numeric string (first digit 1–9)
-- `docId` — 8-digit numeric string
-- `hospitalId` — 6-digit numeric string
-
-### Models & uniqueness
-- **Patient**: name, email, phone, aadhaar (unique index), passwordHash, patientId (unique index). TODO: hash/encrypt aadhaar for production, never log it.
-- **Doctor**: name, phone, email, aadhaar (unique index), studyBackground, specialization, passwordHash, docId (unique index), hospitalId (nullable, single-hospital), verificationStatus (`pending|verified|rejected`, default `pending`).
-- **Hospital**: hospitalName, ceaRegistrationNumber, location (address/city/state/pincode + geo Point), contact (phone/email), passwordHash, hospitalId (unique index), verificationStatus (`pending|verified|rejected`, default `pending`).
-- **MedicalRecord**: patientId, docId, hospitalId, diagnosis, problems, medications, testsPerformed, reportSummary, reportUploads, lastEditedAt, isDraft.
-- **Appointment**: patientId, docId, hospitalId, scheduledSlot, status (`requested|confirmed|completed|cancelled`).
-- **AccessConsent**: patientId, doctorId, hospitalId, method (`qr`|`patient_id`), status (`pending|approved|expired|revoked`), expiresAt, revokedAt.
-- **AccessAuditLog**: action, actorId, actorRole, targetType, targetId, method, details (append-only audit trail).
-- Unique Aadhaar is enforced **separately** for Patient and Doctor (one Aadhaar → one patient; one Aadhaar → one doctor; no cross-check between them).
-
-### Auth payloads
-
-`POST /api/auth/register/*` and `POST /api/auth/login/*` return `{ message, user }` (never `passwordHash`, never `aadhaar`). `GET /api/auth/me` returns `{ user }` or `401 Not authenticated`.
-
-The `user` object shape differs by role (backend `toPublicJSON()` omits `role` and `id` for patient/doctor/hospital; the frontend re-derives `role` from the login endpoint):
-
-| Role | Key fields in `user` | ID field used by frontend |
-|------|---------------------|---------------------------|
-| **patient** | `name`, `email`, `phone`, `patientId` | `user.patientId` (10-digit) |
-| **doctor** | `name`, `phone`, `email`, `docId`, `hospitalId`, `verificationStatus` | `user.docId` (8-digit) |
-| **hospital** | `hospitalName` (as `name`), `contact.email` (as `email`), `hospitalId`, `verificationStatus` | `user.hospitalId` (6-digit) |
-| **admin** | `role: 'admin'`, `id: 'admin'`, `name`, `email` | `user.id` |
-
-Frontend normalization helpers (`AuthContext.jsx`): `normalizeUser(role, user)`, `routeForRole(role)`, `displayNameForUser(user)`. On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks into a new session.
-
-### Stage 2: Hospital verification (Admin only)
-
-All endpoints require `role: admin` via session middleware.
-
-| Route | Method | Body | Notes |
-|-------|--------|------|-------|
-| `/api/hospitals` | GET | — | List all hospitals |
-| `/api/hospitals/pending` | GET | — | List pending hospitals |
-| `/api/hospitals/:hospitalId` | GET | — | Hospital detail with doctor count |
-| `/api/hospitals/:hospitalId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject hospital |
-
-### Stage 2: Doctor verification (Hospital only)
-
-All endpoints require `role: hospital` via session middleware. The hospital's own `hospitalId` is derived from the session (populated at login via `sessionUser`).
-
-| Route | Method | Body | Notes |
-|-------|--------|------|-------|
-| `/api/doctors/requests` | GET | — | Pending doctor requests for this hospital |
-| `/api/doctors/:docId/verify` | PATCH | `{ verificationStatus: 'verified' \| 'rejected' }` | Approve/reject doctor. Approved → `doctor.hospitalId` set to this hospital; Rejected → `doctor.hospitalId` cleared to `null` |
-| `/api/doctors/list` | GET | — | Verified doctors at this hospital |
-| `/api/doctors/:docId/revoke` | DELETE | — | Revoke/remove doctor from hospital. Sets `doctor.hospitalId = null` and `verificationStatus = 'pending'` so doctor can reapply |
-
-### Stage 2: Doctor hospital application (Doctor only)
-
-Requires `role: doctor` or `role: admin` via session middleware.
-
-| Route | Method | Allowed Roles | Notes |
-|-------|--------|---------------|-------|
-| `/api/hospitals/verified` | GET | doctor, admin | List PRANA-verified hospitals for application |
-| `/api/doctors/request-verification` | POST | doctor, admin | Submit verification request to a hospital. Sets `doctor.hospitalId` and `verificationStatus = 'pending'` |
-
-### Stage 2: Hospital coordinates (GeoJSON 2dsphere)
-
-| Route | Method | Allowed Roles | Query params | Notes |
-|-------|--------|---------------|--------------|-------|
-| `/api/hospitals/nearby` | GET | patient, doctor, hospital, admin | `lat`, `lon`, `radiusKm?` | Verified hospitals sorted by distance (meters via `$maxDistance`; default 50 km) |
-
-**Coordinate storage rules:**
-- Stored as GeoJSON `Point` with `[longitude, latitude]` ordering (lon first, lat second)
-- Coordinates are validated as finite JS numbers (BSON `Double`, never `int32`)
-- No silent `[0, 0]` default — coordinates must be explicitly provided via browser geolocation at registration
-- If geolocation permission is denied, the hospital is registered without coordinates (nearby search won't include it)
-
-### Stage 3: Consents (Patient / Doctor)
-
-| Route | Method | Allowed Roles | Body | Notes |
-|-------|--------|---------------|------|-------|
-| `/api/consents` | GET | patient, doctor, hospital | — | Patient: lists consents where patientId matches. Doctor: lists consents where doctorId matches. Hospital: lists consents where hospitalId matches. |
-| `/api/consents` | POST | patient, doctor | `{ granteeType, granteeId, method }` (patient) or `{ patientId, method }` (doctor) | Patient grants consent to doctor/hospital. Doctor requests consent from patient via QR or patient_id. |
-| `/api/consents/:id/approve` | PATCH | patient | — | Patient approves a pending consent. Sets `expiresAt = now + 24h`. |
-| `/api/consents/:id/revoke` | PATCH | patient | — | Patient revokes an active consent. |
-
-### Stage 3: Medical Records (Patient / Doctor)
-
-| Route | Method | Allowed Roles | Body | Notes |
-|-------|--------|---------------|------|-------|
-| `/api/records` | GET | patient, doctor, hospital | — | Patient: own records. Doctor/hospital: records where active consent exists. |
-| `/api/records` | POST | doctor | `{ patientId, diagnosis, problems, medications, testsPerformed, reportSummary, reportUploads?, isDraft? }` | Verified + affiliated doctor creates record for consented patient. |
-| `/api/records/:id` | GET | patient, doctor, hospital | — | Read a specific record. Requires active consent. |
-| `/api/records/:id` | PATCH | doctor | `{ diagnosis?, problems?, medications?, testsPerformed?, reportSummary?, reportUploads?, isDraft? }` | Doctor updates own record. Requires active consent. Supports draft save. |
-
-### Stage 3: Audit Logs (Read-only)
-
-| Route | Method | Allowed Roles | Notes |
-|-------|--------|---------------|-------|
-| `/api/audit` | GET | patient, doctor, hospital, admin | Append-only audit trail of record/consent access events. |
-
-### Stage 3: Consent & Verification Behavior
-
-**Patient Portal:**
-- **Records:** Read-only chronological medical history with doctor and hospital attribution on every entry.
-- **QR Generator:** Generate a QR code representing the patient's consent payload. A verified doctor scanning it can request immediate 24-hour consent.
-- **Find Nearest Hospital:** GeoJSON nearby hospital lookup with back button.
-- **Consent Manager:** Accept/reject incoming doctor consent requests (from `patientId` lookups), view active 24-hour consents with remaining time and End/Revoke button, see access history (which doctors viewed records), and inspect visit entries created by each doctor.
-
-**Doctor Portal (only when verified & affiliated with a hospital):**
-- **New Patient Tab:** Two entry modes — **Scan QR** (camera/QR scanner or QR payload input for instant consent) and **Enter patient_id** (sends a consent request to the patient). Once consent is active, automatically switch to a two-part workspace: (1) view past records with doctor/hospital attribution, (2) enter current visit details (diagnosis, problems, medications, tests performed, report upload + summary, Update/Save button) with automatic draft/partial recovery if the doctor exits early.
-- **Previous Patient Records Tab:** Handle all three states clearly — (a) active consent (<24h): view past records and re-edit doctor's own entries + resume any draft; (b) expired consent (>24h): show `Consent expired` and allow viewing only the doctor's own prior entries (not full patient history); (c) `Consent not given` when unapproved.
-
-**Hospital Portal (only when PRANA-verified):**
-- **Appointment Oversight:** View all appointments at the hospital.
-- **Patient Consents:** View patients who have granted this hospital access to their records.
-
-### Middleware & Auth Findings (Stage 2 audit)
-
-**Route mounting order** (`backend/src/server.js`):
-- `/api/auth` mounted first, then `/api/hospitals`, then `/api/doctors`, then `/api/records`, `/api/consents`, `/api/audit`.
-- Within `backend/src/routes/hospital.js`, `GET /verified` and `GET /nearby` are defined **before** `GET /:hospitalId` and `PATCH /:hospitalId/verify` to prevent Express route shadowing (where `:hospitalId` would otherwise match `/verified` or `/nearby` as a parameter value).
-- No shadowing: `/api/hospitals/verified` and `/api/hospitals/nearby` are correctly matched as static routes, not as `:hospitalId` parameters.
-
-**Session middleware** (`express-session`):
-- Cookie name: `connect.sid` (httpOnly, `sameSite: 'lax'`, `secure: false` in dev)
-- Cookie path: `/` (default)
-- `saveUninitialized: false`, `resave: false`
-- Session user set on login/register via `sessionUser(role, user)`; cleared on logout
-
-**CORS**:
-- `credentials: true`
-- Origin: `http://localhost:5173` (from `CORS_ORIGINS` env var)
-- Frontend sends `credentials: 'include'` on all `fetch` requests
-
-**Role-based access control** (`backend/src/middleware/role.js`):
-- `roleGuard(...allowedRoles)` reads `req.session.user`
-- Returns **401** when no user or no role in session (authentication required)
-- Returns **403** when user role is not in `allowedRoles` (authorization denied)
-- Calls `next()` when role matches
-
-**Route RBAC summary:**
-
-| Route | Method | Allowed Roles | Unauthenticated | Wrong Role |
-|-------|--------|---------------|-----------------|------------|
-| `/api/auth/me` | GET | any authenticated | 401 | N/A (returns user) |
-| `/api/hospitals/verified` | GET | doctor, admin | 401 | 403 |
-| `/api/hospitals/nearby` | GET | patient, doctor, hospital, admin | 401 | 403 |
-| `/api/hospitals` | GET | admin | 401 | 403 |
-| `/api/hospitals/pending` | GET | admin | 401 | 403 |
-| `/api/hospitals/:hospitalId` | GET | admin | 401 | 403 |
-| `/api/hospitals/:hospitalId/verify` | PATCH | admin | 401 | 403 |
-| `/api/doctors/requests` | GET | hospital | 401 | 403 |
-| `/api/doctors/:docId/verify` | PATCH | hospital | 401 | 403 |
-| `/api/doctors/list` | GET | hospital | 401 | 403 |
-| `/api/doctors/:docId/revoke` | DELETE | hospital | 401 | 403 |
-| `/api/doctors/request-verification` | POST | doctor | 401 | 403 |
-| `/api/records` | GET | patient, doctor, hospital | 401 | 403 |
-| `/api/records` | POST | doctor | 401 | 403 |
-| `/api/records/:id` | GET/PATCH | patient, doctor, hospital | 401 | 403 |
-| `/api/consents` | GET/POST | patient, doctor, hospital | 401 | 403 |
-| `/api/consents/:id/approve` | PATCH | patient | 401 | 403 |
-| `/api/consents/:id/revoke` | PATCH | patient | 401 | 403 |
-| `/api/audit` | GET | patient, doctor, hospital, admin | 401 | 403 |
-
-**Session user ID fields** (`sessionUser`):
-- `patient` → `id` = `patientId` (10-digit)
-- `doctor` → `id` = `docId` (8-digit)
-- `hospital` → `id` = `hospitalId` (6-digit), plus `hospitalId` field
-- `admin` → `id` = `'admin'`
-- `passwordHash` and `aadhaar` are never included in session user
-
-### Seed data
-- 3 patients, 5 doctors (mixed verification statuses), 5 hospitals (3 verified including Apollo Hyderabad near `[78.4867, 17.3850]`, 2 pending)
-- Sample Stage 3 data: Dr. Anita Rao affiliated with City General Hospital; a medical record, consent, and audit log entry for patient Ramesh Sharma
-- All seeded accounts use password `password@123`
-
-### Tests
-54 unit tests (ID generation, password hashing, Zod schemas, roleGuard middleware, sessionUser normalization, /api/auth/me behavior, hospital route RBAC, Stage 3 consent/record/audit route RBAC, consent expiry logic, QR vs ID consent flow). They exercise pure logic only — no live MongoDB is required — because no MongoDB server was available in this environment at build-verification time. `npm test` → **54 pass, 0 fail**.
-
-## Frontend — `PRANA/frontend`
-
-`npm run build` → **zero errors**. `.env.example`:
-```
+```env
 VITE_API_BASE_URL=http://localhost:4000
 ```
-Dev proxy routes `/api` to `http://localhost:4000` with cookies.
 
-### UI routes
+### Available scripts
+
+**Backend** (`backend/package.json`)
+
+| Script | Command | Purpose |
+|--------|---------|---------|
+| `dev` | `node --watch src/server.js` | Run dev server on port 4000 |
+| `start` | `node src/server.js` | Run production server |
+| `seed` | `node src/seed/seed.js` | Seed MongoDB (idempotent; requires MongoDB) |
+| `test` | `node --test --test-concurrency=1 --test-timeout=20000 "test/*.test.js"` | Run pure-logic unit tests |
+
+**Frontend** (`frontend/package.json`)
+
+| Script | Command | Purpose |
+|--------|---------|---------|
+| `dev` | `vite` | Dev server on port 5173 |
+| `build` | `vite build` | Production build |
+| `preview` | `vite preview` | Preview production build |
+
+---
+
+## API Endpoints Overview
+
+Base URL: `http://localhost:4000`. All state-changing endpoints require an authenticated session (`connect.sid` cookie; frontend sends `credentials: 'include'`). `roleGuard` returns **401** when unauthenticated and **403** when the role is not allowed.
+
+### Auth — `/api/auth`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/register/patient` | POST | Public | `name, email, phone, aadhaar, password` → generates 10-digit `patientId` |
+| `/register/doctor` | POST | Public | `name, phone, email, aadhaar, studyBackground, specialization, password, hospitalId?(nullable)` → generates 8-digit `docId` |
+| `/register/hospital` | POST | Public | `hospitalName, ceaRegistrationNumber, password, location.*, contact.*` → generates 6-digit `hospitalId` |
+| `/login/patient` | POST | Public | `identifier` (`patientId` or Aadhaar), `password` |
+| `/login/doctor` | POST | Public | `identifier` (`docId` or Aadhaar), `password` |
+| `/login/hospital` | POST | Public | `hospitalId`, `password` |
+| `/login/admin` | POST | Public | `code` (10-digit, from `PRANA_ADMIN_CODE`); session-based prototype, no admin model |
+| `/logout` | POST | Any authenticated | Destroys session, clears `connect.sid` cookie |
+| `/me` | GET | Any authenticated | Returns session `user` (never `passwordHash` or `aadhaar`); 401 if not authenticated |
+| `/profile` | PATCH | patient, doctor, hospital | Update profile fields |
+| `/password` | PATCH | patient, doctor, hospital | Change password (current + new, ≥6 chars) |
+
+### Hospitals — `/api/hospitals`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/` | GET | admin | List all hospitals (any verification status) |
+| `/pending` | GET | admin | List hospitals with `verificationStatus = 'pending'` |
+| `/verified` | GET | doctor, admin | List PRANA-verified hospitals (for doctor applications) |
+| `/nearby` | GET | patient, doctor, hospital, admin | Query `lat`, `lon`, optional `radiusKm` (km); GeoJSON `2dsphere` nearest-first, default 50 km |
+| `/:hospitalId` | GET | admin | Hospital detail + doctor count |
+| `/:hospitalId/verify` | PATCH | admin | Body `{ verificationStatus: 'verified' \| 'rejected' }` |
+
+> Route-order note: `GET /verified` and `GET /nearby` are mounted before `GET /:hospitalId` to prevent Express route shadowing.
+
+### Doctors — `/api/doctors`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/requests` | GET | hospital | Pending doctor verification requests for this hospital |
+| `/:docId/verify` | PATCH | hospital | Body `{ verificationStatus }`; approved → `hospitalId` set, rejected → cleared to `null` |
+| `/list` | GET | hospital | Verified doctors affiliated with this hospital |
+| `/:docId/revoke` | DELETE | hospital | Revoke membership (`hospitalId = null`, `verificationStatus = 'pending'`) |
+| `/request-verification` | POST | doctor | Body `{ hospitalId }`; applies to a verified hospital |
+
+### Medical Records — `/api/records`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/uploads` | POST | doctor | `multipart/form-data`; up to 6 JPG/PNG files (≤5 MB each) + `patientId`; stored via Cloudinary; active consent required |
+| `/` | GET | patient, doctor, hospital | Patient: own records. Doctor/hospital: records where active consent exists. Audit-logged (`record:read`). |
+| `/:id` | GET | patient, doctor, hospital | Single record; requires active consent. Audit-logged (`record:view`). |
+| `/` | POST | doctor | Verified + affiliated doctor; active consent required; fields: `diagnosis, problems, medicationList, medications, testsPerformed, reportSummary, reportUploads, isDraft` |
+| `/:id` | PATCH | doctor | Record creator only; active consent required; partial updates supported (draft save) |
+
+### Consents — `/api/consents`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/` | GET | patient, doctor, hospital | Role-scoped list (patient: where `patientId` matches; doctor/hospital: where their ID matches) |
+| `/` | POST | patient, doctor | Patient: grant access to doctor/hospital (`granteeType, granteeId, method`). Doctor: request consent from patient (`patientId, method`) → status `pending`. |
+| `/:id/approve` | PATCH | patient | Approve a pending consent; `expiresAt = now + 24 h` |
+| `/:id/revoke` | PATCH | patient | Revoke an active consent |
+
+### Emergency Summary — `/api/patients`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/:patientId/emergency-summary` | GET | patient, doctor, hospital | Consent-gated; returns `bloodGroup, allergies, chronicConditions, emergencyContact` |
+| `/:patientId/emergency-summary` | PUT | patient | Update own summary only |
+
+### Audit Logs — `/api/audit`
+
+| Endpoint | Method | Allowed roles | Notes |
+|----------|--------|---------------|-------|
+| `/` | GET | patient, doctor, hospital, admin | Read-only append-only trail (`record:create/view/edit`, `consent:grant/request/approve/revoke`, `emergency:read/update`); scoped per role, admin sees all; limited to 100 entries |
+
+---
+
+## Frontend Routes
+
+Mounted in `frontend/src/App.jsx`. Every dashboard route is wrapped in `ProtectedRoute` with an exact single-role allowlist; mismatched roles redirect to the user's own dashboard; unauthenticated users go to `/login`; `/nearby-hospitals` allows any authenticated role.
 
 | Route | Access | Description |
 |-------|--------|-------------|
 | `/` | Public | Landing page with portal overview |
-| `/login` | Public | Patient/Doctor toggle login |
-| `/register/patient` | Public | Patient registration |
-| `/register/doctor` | Public | Doctor registration |
-| `/register/hospital` | Public | Hospital registration |
-| `/hospital/login` | Public | Hospital login |
-| `/admin/login` | Public | Admin login (10-digit code) |
-| `/dashboard/patient` | patient | Patient portal — ID, email, role, nearby hospitals link |
-| `/dashboard/patient/records` | patient | Read-only medical records & prescriptions timeline |
-| `/dashboard/patient/qr-generator` | patient | Generate QR code for doctor consent |
-| `/dashboard/patient/consents` | patient | Grant/revoke doctor/hospital record access |
-| `/dashboard/doctor` | doctor | Doctor portal — ID, verification, hospital membership |
-| `/dashboard/doctor/new-patient` | doctor | Request consent via QR or patient_id; create/view clinical records |
-| `/dashboard/doctor/previous-patients` | doctor | View patients with consent; view own prior entries if expired |
-| `/dashboard/doctor/records` | doctor | Create and view clinical records for consented patients |
-| `/dashboard/hospital` | hospital | Hospital portal — PRANA verification status, doctor management |
-| `/dashboard/hospital/appointments` | hospital | Appointment oversight at this hospital |
-| `/dashboard/hospital/consents` | hospital | Patient consents scoped to this hospital's `hospitalId` |
-| `/dashboard/admin` | admin | Admin portal — hospital verification management |
-| `/nearby-hospitals` | any authenticated | GeoJSON nearby hospital discovery with geolocation |
-| `/admin/hospitals` | admin | List all hospitals, approve/reject pending |
-| `/admin/hospitals/:hospitalId` | admin | Hospital detail view |
+| `/login` | Public | Patient/doctor toggle login |
+| `/register/patient` \| `/register/doctor` \| `/register/hospital` | Public | Role-specific registration |
+| `/hospital/login` \| `/admin/login` | Public | Hospital login / admin code login |
+| `/nearby-hospitals` | Any authenticated | GeoJSON nearby hospital discovery with geolocation |
+| `/dashboard/patient` | patient | Patient portal (ID, email, role, nearby link) |
+| `/dashboard/patient/records` | patient | Read-only records & prescriptions timeline |
+| `/dashboard/patient/qr-generator` | patient | Consent QR generator |
+| `/dashboard/patient/consents` | patient | Grant/revoke doctor/hospital access |
+| `/dashboard/doctor` | doctor | Doctor portal (ID, verification, hospital membership) |
+| `/dashboard/doctor/new-patient` | doctor | Consent via QR / `patient_id`; create/view clinical records |
+| `/dashboard/doctor/previous-patients` | doctor | Consent states: active / expired / not given |
+| `/dashboard/hospital` | hospital | Portal: verification status, doctor management |
 | `/dashboard/hospital/requests` | hospital | Pending doctor requests (approve/reject) |
 | `/dashboard/hospital/doctors` | hospital | Verified doctors list (revoke/remove) |
 | `/dashboard/doctor/hospitals` | doctor | Search verified hospitals, submit verification request |
+| `/dashboard/admin` | admin | Admin portal (hospital verification management) |
+| `/admin/hospitals` | admin | List all hospitals, approve/reject pending |
+| `/admin/hospitals/:hospitalId` | admin | Hospital detail view |
+| `/account/settings` | patient, doctor, hospital | Profile + password settings |
 
-### Route guards
-- Every dashboard route is guarded by `ProtectedRoute` with an `allowedRoles` list matching exactly one role.
-- `/nearby-hospitals` is accessible to any authenticated role.
-- A user who navigates to a dashboard not matching their role is redirected to their own dashboard.
-- Unauthenticated users are redirected to `/login`.
-- The top-bar portal label derives strictly from `user.role`.
-- On every login/register, `clearUser()` is called before `setCurrentUser()` so no previous role's state leaks.
-- ErrorBoundary wraps every dashboard route so runtime errors show a clear message instead of a blank page.
+UI notes: show/hide password toggle on every password field; accessible labels/`aria-*` attributes; mobile-first responsive layout; `ErrorBoundary` wraps every dashboard route; no forgot-password flow (out of scope).
 
-### Stage 3 behaviors
+---
 
-**Patient Portal:**
-- **Records:** Read-only chronological medical history with doctor and hospital attribution on every entry.
-- **QR Generator:** Generate a QR code representing the patient's consent payload. A verified doctor scanning it can request immediate 24-hour consent.
-- **Consent Manager:** Accept/reject incoming doctor consent requests, view active 24-hour consents with remaining time and End/Revoke button, see access history (which doctors viewed records), and inspect visit entries created by each doctor.
+## Security & Privacy Notes
 
-**Doctor Portal (only when verified & affiliated with a hospital):**
-- **New Patient Tab:** Two entry modes — Scan QR (camera/QR scanner or QR payload input for instant consent) and Enter patient_id (sends a consent request to the patient). Once consent is active, automatically switch to a two-part workspace: (1) view past records with doctor/hospital attribution, (2) enter current visit details (diagnosis, problems, medications, tests performed, report upload + summary, Update/Save button) with automatic draft/partial recovery if the doctor exits early.
-- **Previous Patient Records Tab:** Handle all three states clearly — (a) active consent (<24h): view past records and re-edit doctor's own entries + resume any draft; (b) expired consent (>24h): show `Consent expired` and allow viewing only the doctor's own prior entries (not full patient history); (c) `Consent not given` when unapproved.
+Only mechanisms actually implemented in the codebase are listed here.
 
-**Hospital Portal (only when PRANA-verified):**
-- **Appointment Oversight:** View all appointments at the hospital.
-- **Patient Consents:** View patients who have granted this hospital access to their records.
+- **Session auth:** `express-session` with httpOnly `connect.sid` cookie (`sameSite: 'lax'`, `secure: false` in dev, 24 h maxAge). Frontend sends `credentials: 'include'`; CORS is `credentials: true` for `http://localhost:5173`.
+- **Role-based access control:** `roleGuard(...roles)` reads `req.session.user`; returns **401** when no session user/role, **403** when the role isn't allowed. All data routes are guarded; auth routes are public.
+- **Consent-gated record access:** doctors/hospitals can read or create records only when an active consent exists (`status === 'approved'`, `revokedAt === null`, `expiresAt` in the future, set to now + 24 h on approval). Patients approve or revoke consents at any time. Record edits are restricted to the record's creator doctor.
+- **Identity segregation:** `patientId` (10-digit), `docId` (8-digit), `hospitalId` (6-digit) are backend-generated, unique-indexed, and never derived from Aadhaar. Login for patients/doctors accepts `identifier` (ID or Aadhaar).
+- **Audit logs:** `AccessAuditLog` records `record:create/view/edit`, `consent:grant/request/approve/revoke`, and `emergency:read/update` events with actor, target, method (`qr`/`patient_id`), and timestamp. Mongoose pre-hooks block `findOneAndUpdate` and `findOneAndDelete` to keep the trail append-only.
+- **Upload validation:** `multer` memory storage allows only `image/jpeg` / `image/png` (mimetype + `.jpg/.png` extension check), max 5 MB per file, max 6 files per request. Files are streamed to Cloudinary (`resource_type: image`, format `jpg`). Frontend pre-compresses images client-side (`imageUpload.js`: canvas resize to `maxSide 1600`, JPEG quality `0.78`).
+- **Passwords:** hashed with bcryptjs (12 salt rounds); never stored or logged in plaintext.
+- **Response sanitization:** `toPublicJSON()` on Patient/Doctor deletes `passwordHash` and `aadhaar`; Hospital deletes `passwordHash`. Session users never include `passwordHash` or `aadhaar`.
+- **Admin:** session-based via `PRANA_ADMIN_CODE`; no admin model exists in this prototype.
 
-### UI notes
-- Show/hide password toggle on **every** password and retype-password input.
-- Accessible controls: labels, `aria-invalid`, `aria-describedby`, `aria-label`/`aria-pressed` on toggle, focus outlines, keyboard-navigable.
-- Responsive: mobile-first, stacked forms on small screens, grid dashboards.
-- **No forgot-password** (out of scope).
-- Generated IDs (patientId/docId/hospitalId) displayed prominently on dashboards; logout in top nav.
+**Prototype limitations (documented in code, not bugs):**
 
-## Assumptions (for Stage 4)
-1. No local MongoDB was available, so backend tests cover pure logic; integration tests against a live DB can be added later.
-2. Prototype stores `aadhaar` as plaintext with explicit TODOs (hash/encrypt, never log, never return).
-3. Admin is session-based via `PRANA_ADMIN_CODE`; no admin model yet.
-4. Doctor `verificationStatus` represents hospital membership verification (pending = applied, verified = approved member, rejected = turned away).
-5. Doctor `hospitalId` is a plain string reference to `Hospital.hospitalId` (single-hospital membership).
-6. Hospital verification requests are tracked via Doctor's `hospitalId` + `verificationStatus` fields (no separate request collection in prototype).
+- Aadhaar is stored as plaintext with unique indexes — code carries explicit TODOs to hash/encrypt it, never log it, and never return it.
+- Admin is session-based (`PRANA_ADMIN_CODE`); there is no admin model.
+- A doctor belongs to at most one hospital (`hospitalId` string reference).
+- No live MongoDB was available in this environment, so DB-dependent test cases cannot run (see [Verification status](#verification-status)).
+- No forgot-password / password-reset flow.
 
-## Known Issue (Stage 2 reload hydration)
-**AuthContext / `GET /api/auth/me` hydration:** On page reload, `AuthContext` calls `authAPI.me()` to restore session state. If the backend session cookie is not yet available or the DB call within `/api/auth/me` is slow, the dashboard may briefly flash `loading: true` and then redirect to `/login` before the session is fully established. This is a known Stage 2 limitation to be fixed in a dedicated polish pass (e.g., persist auth state in localStorage as a fast fallback, or retry `me()` with backoff).
+---
 
-## Seeded credentials (all passwords `password@123`)
-Run `npm run seed` (requires MongoDB). Seeds 3 patients, 5 doctors (mixed verification statuses), 5 hospitals (3 verified including Apollo Hyderabad near `[78.4867, 17.3850]`, 2 pending). Sample Stage 3 data: Dr. Anita Rao affiliated with City General Hospital; a medical record, consent, and audit log entry for patient Ramesh Sharma. Any seeded account can log in with `password@123`.
+## Seeded Credentials
 
-## Verification summary (Stage 3)
-- `npm test` (backend): **54 passing, 0 failing**
-- `npm run build` (frontend): **zero errors**
-- Next step: Stage 4 (patient-facing features, appointment booking, etc.)
+`npm run seed` (requires MongoDB) seeds 3 patients, 5 doctors (mixed `verificationStatus`), and 5 hospitals (3 verified, including Apollo Hyderabad near coordinates `[78.4867, 17.3850]`; 2 pending). Sample Stage 3 data: Dr. Anita Rao affiliated with City General Hospital, plus a medical record, consent, and audit-log entry for patient Ramesh Sharma.
+
+**Every seeded/test account uses the password `password@123`** — test/prototype credentials only, printed by the seeder on completion.
+
+---
+
+## Verification Status
+
+| Check | Result |
+|-------|--------|
+| Backend unit tests | 54 total · **53 pass, 1 fails** (`GET /api/auth/me` requires live MongoDB, which was unavailable in this environment → 500 instead of 200). All pure-logic cases (ID generation, password hashing, Zod schemas, `roleGuard`, `sessionUser`, consent/record/audit RBAC, consent expiry, QR vs ID flow) pass. |
+| Frontend build | `npm run build` completes with **zero errors** (chunk-size warnings only) |
+
+---
+
+## Assumptions & Scope
+
+- **Out of scope / not implemented:** appointments (no `Appointment` model or route exists), forgot-password, multi-hospital doctor membership, Aadhaar encryption (production TODO).
+- **Not a production system:** session cookie `secure: false`, Aadhaar plaintext, admin-by-code, and seeded test passwords are prototype conventions. Replace with proper secrets, HTTPS, and encrypted identifiers before any real-world use.
+
+---
+
+<p align="center">
+  Built with 🫀 for consent-first health records · PRANA prototype
+</p>
